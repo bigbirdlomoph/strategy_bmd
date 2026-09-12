@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ผังงานกระบวนการทำงานของธุรกรรม (BMD LOEI Transaction Flowcharts)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'TH Sarabun PSK', 'TH Sarabun New', 'Sarabun', sans-serif !important;
+    }
+    body {
+      font-family: 'TH Sarabun PSK', 'TH Sarabun New', 'Sarabun', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-size: 19px;
+      line-height: 1.5;
+    }
+    h1, h2, h3, h4, .font-heading, .mermaid text {
+      font-family: 'TH Sarabun PSK', 'TH Sarabun New', 'Sarabun', sans-serif !important;
+      font-weight: 700 !important;
+    }
+    .mermaid .node rect, .mermaid .node circle, .mermaid .node polygon {
+      stroke-width: 1.5px !important;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background-color: #ffffff; font-size: 18px; }
+      .page-break { page-break-before: always; }
+      .shadow-xl, .shadow-md, .shadow-2xs { box-shadow: none !important; }
+    }
+  </style>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      themeVariables: {
+        fontFamily: 'TH Sarabun PSK, TH Sarabun New, Sarabun, sans-serif',
+        fontSize: '17px',
+        titleColor: '#065F46',
+        nodeTextColor: '#0f172a'
+      },
+      flowchart: {
+        useMaxWidth: true,
+        htmlLabels: true
+      }
+    });
+  </script>
+</head>
+<body class="p-6 md:p-10">
+
+  <!-- Print Controller Floating Bar -->
+  <div class="no-print fixed top-4 right-4 z-50 bg-slate-900/90 backdrop-blur-md text-white px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3 border border-slate-700">
+    <div class="flex items-center gap-2 text-base">
+      <i class="fa-solid fa-file-pdf text-emerald-400 text-lg"></i>
+      <span class="font-bold">เอกสารผังงานธุรกรรม (ฟอนต์ TH Sarabun PSK)</span>
+    </div>
+    <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-base font-bold transition flex items-center gap-2 shadow-md cursor-pointer">
+      <i class="fa-solid fa-print"></i> พิมพ์ / บันทึกเป็น PDF
+    </button>
+  </div>
+
+  <div class="max-w-5xl mx-auto space-y-8 bg-white p-8 md:p-12 rounded-3xl shadow-xl border border-slate-200">
+
+    <!-- Header Banner -->
+    <div class="border-b-2 border-emerald-800 pb-6 flex items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2 text-emerald-800 font-bold text-xl">
+          <i class="fa-solid fa-diagram-project text-2xl"></i>
+          <h1>สำนักงานสาธารณสุขจังหวัดเลย (สสจ.เลย)</h1>
+        </div>
+        <h2 class="text-3xl font-extrabold text-slate-900 mt-1">ผังงานกระบวนการทำงานของธุรกรรม (Business Transaction Logic)</h2>
+        <p class="text-base text-slate-600 mt-1">ระบบติดตาม ตรวจสอบ และบริหารจัดการเสนอโครงการ สสจ.เลย (**BMD LOEI**)</p>
+      </div>
+      <div class="text-right">
+        <span class="inline-block bg-emerald-100 text-emerald-800 font-bold px-3.5 py-1 rounded-full text-sm">
+           Data Dictionary Spec (TH Sarabun)
+        </span>
+        <div class="text-sm text-slate-500 mt-2 font-semibold">วันที่อัปเดต: 13 สิงหาคม 2569</div>
+      </div>
+    </div>
+
+    <!-- Section 1: ALLOCATION -->
+    <div class="space-y-6">
+      <div class="bg-emerald-800 text-white px-5 py-3 rounded-2xl flex items-center justify-between shadow-sm">
+        <h2 class="font-bold text-xl flex items-center gap-2">
+          <i class="fa-solid fa-box-archive text-emerald-300"></i> 1. กระบวนการจัดสรรงบประมาณ (Allocation / Action Plan)
+        </h2>
+        <span class="text-sm bg-emerald-700/90 px-3 py-0.5 rounded-full font-bold">ตาราง m_actionplan</span>
+      </div>
+
+      <!-- 1.1 Add Allocation -->
+      <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
+        <h3 class="font-bold text-lg text-emerald-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-emerald-600 text-white text-sm flex items-center justify-center font-bold">1.1</span>
+          การเพิ่มจัดสรร (สร้างโครงการใหม่)
+        </h3>
+        <div class="mermaid flex justify-center bg-white p-5 rounded-xl border border-slate-200">
+flowchart TD
+    Start([เริ่มบันทึกโครงการใหม่]) --> InputData[รับข้อมูลโครงการ + approved_budget]
+    InputData --> SavePlan[บันทึกตาราง m_actionplan<br/>approved_budget = ยอดงบจัดสรร]
+    SavePlan --> InitValues[กำหนดค่าเริ่มต้น: spent = 0.00, loan = 0.00]
+    InitValues --> CalcBal[คำนวณ Available Balance = approved_budget - spent - loan]
+    CalcBal --> InvalidateCache[สั่งล้างแคชระบบ invalidateCache]
+    InvalidateCache --> Finish([จบกระบวนการ - อัปเดต Dashboard สด])
+        </div>
+      </div>
+
+      <!-- 1.2 Edit Allocation -->
+      <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
+        <h3 class="font-bold text-lg text-emerald-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-emerald-600 text-white text-sm flex items-center justify-center font-bold">1.2</span>
+          การแก้ไขจัดสรร (Edit Allocation)
+        </h3>
+        <div class="mermaid flex justify-center bg-white p-5 rounded-xl border border-slate-200">
+flowchart TD
+    Start([เริ่มแก้ไขโครงการ]) --> InputEdit[รับยอดเงินจัดสรรใหม่ approved_budget]
+    InputEdit --> FetchExisting[ดึงยอดเบิกสะสม spent และ ยอดเงินยืมคงค้าง loan]
+    FetchExisting --> ValidCheck{approved_budget ใหม่ >= spent + loan ?}
+    ValidCheck -- ใช่ (ผ่าน) --> UpdateDB[อัปเดตตาราง m_actionplan + updated_at]
+    UpdateDB --> InvalidateCache[สั่งล้างแคชระบบ invalidateCache]
+    InvalidateCache --> Success([แก้ไขโครงการสำเร็จ])
+    ValidCheck -- ไม่ใช่ (ติดลบ) --> ThrowError[แจ้งเตือน: ยอดงบจัดสรรต้องไม้น้อยกว่ายอดใช้ไปแล้ว]
+    ThrowError --> Abort([ยกเลิกการบันทึก])
+        </div>
+      </div>
+
+      <!-- 1.3 Delete Allocation -->
+      <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
+        <h3 class="font-bold text-lg text-emerald-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-emerald-600 text-white text-sm flex items-center justify-center font-bold">1.3</span>
+          การลบจัดสรร (Delete Allocation)
+        </h3>
+        <div class="mermaid flex justify-center bg-white p-5 rounded-xl border border-slate-200">
+flowchart TD
+    Start([เริ่มลบโครงการ]) --> FetchDeps[เช็ค spent > 0 หรือ loan > 0 หรือประวัติใน t_disbursement / t_loan]
+    FetchDeps --> DepCheck{มียอดเบิก/ยืม หรือประวัติผูกหรือไม่?}
+    DepCheck -- มี (ไม่ปลอดภัย) --> BlockDelete[บล็อกการลบ: มีประวัติเบิกจ่ายหรือยืมเงินค้างอยู่]
+    BlockDelete --> Abort([ยกเลิกการลบ])
+    DepCheck -- ไม่มี (ปลอดภัย) --> DeleteDB[ลบแถวออกจากตาราง m_actionplan]
+    DeleteDB --> InvalidateCache[สั่งล้างแคชระบบ invalidateCache]
+    InvalidateCache --> Success([ลบโครงการสำเร็จ])
+        </div>
+      </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- Section 2: DISBURSEMENT -->
+    <div class="space-y-6 pt-4">
+      <div class="bg-blue-800 text-white px-5 py-3 rounded-2xl flex items-center justify-between shadow-sm">
+        <h2 class="font-bold text-xl flex items-center gap-2">
+          <i class="fa-solid fa-money-bill-wave text-blue-300"></i> 2. กระบวนการเบิกจ่ายงบประมาณ (Disbursement)
+        </h2>
+        <span class="text-sm bg-blue-700/90 px-3 py-0.5 rounded-full font-bold">ตาราง t_disbursement</span>
+      </div>
+
+      <!-- 2.1 Add Disbursement -->
+      <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
+        <h3 class="font-bold text-lg text-blue-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-blue-600 text-white text-sm flex items-center justify-center font-bold">2.1</span>
+          การเพิ่มเบิกจ่าย (New Disbursement)
+        </h3>
+        <div class="mermaid flex justify-center bg-white p-5 rounded-xl border border-slate-200">
+flowchart TD
+    Start([เริ่มบันทึกเบิกจ่าย]) --> InputDisb[รับข้อมูลเบิกจ่าย disbursed_amount]
+    InputDisb --> CalcAvail[คำนวณ Available Balance = approved_budget - spent - loan]
+    CalcAvail --> AmountCheck{disbursed_amount > 0 และ <= Available Balance ?}
+    AmountCheck -- ใช่ (ผ่าน) --> InsertDisb[บันทึกแถวใหม่ลงตาราง t_disbursement]
+    InsertDisb --> AtomicRecalc[Atomic Recalculate: SUM disbursed_amount ทั้งหมด]
+    AtomicRecalc --> PatchPlan[patch อัปเดตฟิลด์ spent ในตาราง m_actionplan อัตโนมัติ]
+    PatchPlan --> InvalidateCache[สั่งล้างแคชระบบ invalidateCache]
+    InvalidateCache --> Success([บันทึกเบิกจ่ายสำเร็จ])
+    AmountCheck -- ไม่ใช่ (เกินงบ) --> ErrorMsg[แจ้งเตือน: ยอดเบิกจ่ายเกินยอดเงินคงเหลือเบิกได้สุทธิ]
+    ErrorMsg --> Abort([ยกเลิกเบิกจ่าย])
+        </div>
+      </div>
+
+      <!-- 2.2 Edit Disbursement -->
+      <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
+        <h3 class="font-bold text-lg text-blue-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-blue-600 text-white text-sm flex items-center justify-center font-bold">2.2</span>
+          การแก้ไขเบิกจ่าย (Edit Disbursement)
+        </h3>
+        <div class="mermaid flex justify-center bg-white p-5 rounded-xl border border-slate-200">
+flowchart TD
+    Start([เริ่มแก้ไขรายการเบิกจ่าย]) --> InputEditDisb[รับข้อมูลแก้ไข + บังคับระบุ edit_reason]
+    InputEditDisb --> ReasonCheck{ระบุ edit_reason หรือไม่?}
+    ReasonCheck -- ไม่มี --> RequireReason[แจ้งเตือน: กรุณาระบุเหตุผลการแก้ไข] --> Abort([ยกเลิก])
+    ReasonCheck -- มี --> RecalcAvail[คำนวณยอดเบิกสะสมใหม่]
+    RecalcAvail --> LimitCheck{ยอดเบิกสะสมใหม่ <= approved_budget ?}
+    LimitCheck -- ไม่ใช่ --> ExceedError[แจ้งเตือน: ยอดเบิกสะสมเกินงบจัดสรร] --> Abort
+    LimitCheck -- ใช่ (ผ่าน) --> UpdateDisbDB[patch ตาราง t_disbursement พร้อม edit_reason]
+    UpdateDisbDB --> AtomicRecalc[Atomic Recalculate: SUM disbursed_amount ทั้งหมด]
+    AtomicRecalc --> PatchPlan[patch อัปเดต spent ใน m_actionplan]
+    PatchPlan --> InvalidateCache[สั่งล้างแคชระบบ invalidateCache]
+    InvalidateCache --> Success([แก้ไขเบิกจ่ายสำเร็จ])
+        </div>
+      </div>
+
+      <!-- 2.3 Delete Disbursement -->
+      <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
+        <h3 class="font-bold text-lg text-blue-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-blue-600 text-white text-sm flex items-center justify-center font-bold">2.3</span>
+          การลบเบิกจ่าย (Delete Disbursement)
+        </h3>
+        <div class="mermaid flex justify-center bg-white p-5 rounded-xl border border-slate-200">
+flowchart TD
+    Start([เริ่มลบรายการเบิกจ่าย]) --> ConfirmDelete[ยืนยันการลบ]
+    ConfirmDelete --> GetPlanId[ดึง m_actionplan_id ของรายการเบิกจ่าย]
+    GetPlanId --> DeleteDisbDB[ลบแถวออกจากตาราง t_disbursement]
+    DeleteDisbDB --> AtomicRecalc[Atomic Recalculate: SUM disbursed_amount ที่เหลือทั้งหมด]
+    AtomicRecalc --> PatchPlan[patch อัปเดตยอด spent ใหม่ลงในตาราง m_actionplan ทันที]
+    PatchPlan --> InvalidateCache[สั่งล้างแคชระบบ invalidateCache]
+    InvalidateCache --> Success([ลบรายการเบิกจ่ายสำเร็จและคืนยอดเงินเข้าโครงการ])
+        </div>
+      </div>
+    <div class="page-break"></div>
+
+    <!-- Section 3: LOAN -->
+    <div class="space-y-6 pt-4">
+      <div class="bg-amber-800 text-white px-5 py-3 rounded-2xl flex items-center justify-between shadow-sm">
+        <h2 class="font-bold text-xl flex items-center gap-2">
+          <i class="fa-solid fa-hand-holding-dollar text-amber-300"></i> 3. กระบวนการยืมเงินสำรองจ่าย (Loan - อยู่ระหว่างรอดำเนินการพัฒนาระบบ)
+        </h2>
+        <span class="text-sm bg-amber-700/90 px-3 py-0.5 rounded-full font-bold">ตาราง t_loan</span>
+      </div>
+
+      <!-- 3.1 Add Loan -->
+      <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
+        <h3 class="font-bold text-lg text-amber-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-amber-600 text-white text-sm flex items-center justify-center font-bold">3.1</span>
+          การบันทึกสัญญายืมเงิน (New Loan) พร้อมตรวจสอบสัญญาคงค้าง
+        </h3>
+        <div class="mermaid flex justify-center bg-white p-5 rounded-xl border border-slate-200">
+flowchart TD
+    Start([เริ่มบันทึกยืมเงิน]) --> CheckExisting[ตรวจสอบสัญญาเงินยืมเดิมในตาราง t_loan ที่ค้างล้างหนี้]
+    CheckExisting --> FoundCheck{พบสัญญายืมค้างล้างหนี้ ?}
+    FoundCheck -->|มีค้าง| AlertInfo[แสดง Infobox / Popup แจ้งเตือน:<br/>1. จำนวนสัญญาเงินยืมที่ยังค้างอยู่<br/>2. ยอดค้างล้างหนี้ของแต่ละสัญญา<br/>3. ยอดรวมเงินยืมคงค้างสะสมทั้งหมด]
+    AlertInfo --> InputLoan[รับยอดเงินยืมใหม่ loan_amount]
+    FoundCheck -->|ไม่มีค้าง| InputLoan
+    InputLoan --> CalcAvail[คำนวณ Available Balance = approved_budget - spent - loan]
+    CalcAvail --> AmountCheck{ยอดเงินยืมมากกว่า 0 และไม่เกินยอดคงเหลือเบิกได้ ?}
+    AmountCheck -->|ใช่ ผ่าน| InsertLoan[บันทึกสัญญายืมใหม่ลงตาราง t_loan<br/>สถานะ = รอล้างหนี้]
+    InsertLoan --> RecalcLoan[Atomic Recalculate: SUM loan ของโครงการที่ยังไม่ล้างหนี้]
+    RecalcLoan --> PatchPlan[patch อัปเดตฟิลด์ loan ในตาราง m_actionplan อัตโนมัติ]
+    PatchPlan --> InvalidateCache[สั่งล้างแคชระบบ invalidateCache]
+    InvalidateCache --> Success([บันทึกสัญญายืมเงินสำเร็จ])
+    AmountCheck -->|ไม่ใช่ เกินงบ| ErrorMsg[แจ้งเตือน: ยอดเงินยืมเกินยอดคงเหลือที่จะยืมได้]
+    ErrorMsg --> Abort([ยกเลิกรายการ])
+        </div>
+      </div>
+
+      <!-- 3.2 Edit Loan -->
+      <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
+        <h3 class="font-bold text-lg text-amber-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-amber-600 text-white text-sm flex items-center justify-center font-bold">3.2</span>
+          การแก้ไขสัญญายืมเงิน (Edit Loan)
+        </h3>
+        <div class="mermaid flex justify-center bg-white p-5 rounded-xl border border-slate-200">
+flowchart TD
+    Start([เริ่มแก้ไขรายการยืมเงิน]) --> StatusCheck{สัญญาได้รับการล้างหนี้หรือยัง?}
+    StatusCheck -->|ล้างหนี้แล้ว| BlockEdit[บล็อกการแก้ไข: สัญญาที่ล้างหนี้แล้วห้ามแก้ไขยอดเงิน] --> Abort([ยกเลิก])
+    StatusCheck -->|ยังไม่ล้างหนี้| InputEditLoan[รับยอดเงินยืมใหม่ loan_amount + บังคับระบุ edit_reason]
+    InputEditLoan --> CalcAvail[คำนวณยอดเงินยืมสะสมใหม่]
+    CalcAvail --> LimitCheck{ยอดเงินยืมสะสมรวมใหม่ไม่เกินยอดงบประมาณจัดสรรคงเหลือ ?}
+    LimitCheck -->|ไม่ใช่| ExceedError[แจ้งเตือน: ยอดเงินยืมสะสมรวมเกินงบประมาณที่คงเหลือ] --> Abort
+    LimitCheck -->|ใช่ ผ่าน| UpdateLoanDB[patch ตาราง t_loan พร้อมบันทึก edit_reason]
+    UpdateLoanDB --> RecalcLoan[Atomic Recalculate: SUM ยอดเงินยืมคงค้างใหม่]
+    RecalcLoan --> PatchPlan[patch อัปเดตฟิลด์ loan ใน m_actionplan]
+    PatchPlan --> InvalidateCache[สั่งล้างแคชระบบ invalidateCache]
+    InvalidateCache --> Success([แก้ไขรายการยืมเงินสำเร็จ])
+        </div>
+      </div>
+
+      <!-- 3.3 Clear/Refund Loan -->
+      <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
+        <h3 class="font-bold text-lg text-amber-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-amber-600 text-white text-sm flex items-center justify-center font-bold">3.3</span>
+          การส่งคืนเงินยืม / ล้างหนี้ (Clear/Refund Loan) - เหตุการณ์เงินยืม 5,000 บาท
+        </h3>
+        <div class="mermaid flex justify-center bg-white p-5 rounded-xl border border-slate-200">
+flowchart TD
+    Start([เริ่มการล้างหนี้สัญญา]) --> ChooseAction{เลือกรูปแบบการล้างหนี้ ?}
+    
+    ChooseAction -->|คืนครบ| ClearFull[กรอกจำนวนเงินส่งคืน 5,000 บาท<br/>ยอดใช้จริง = 0 บาท]
+    ClearFull --> MathCheckFull{ยอดส่งคืนเท่ากับยอดเงินยืม 5,000 บาทพอดี ?}
+    MathCheckFull -->|ใช่| UpdateFull[patch t_loan สถานะ = ล้างหนี้แล้ว<br/>บันทึก t_disbursement = 0 บาท<br/>บันทึก log_refunded_budget = 5,000 บาท]
+    MathCheckFull -->|ไม่ใช่| ErrorFull[แจ้งเตือน: ยอดส่งคืนไม่ตรงตามสัญญายืม] --> Abort([ยกเลิก])
+    
+    ChooseAction -->|บางส่วน| ClearPartial[กรอกยอดใช้จริง spent_from_loan + ยอดส่งคืน refunded_amount]
+    ClearPartial --> MathCheckPart{ยอดใช้จริงและยอดคืนรวมกันได้ 5,000 บาทพอดี ?}
+    MathCheckPart -->|ใช่| UpdatePart[patch t_loan สถานะ = ล้างหนี้แล้ว<br/>บันทึก t_disbursement = ยอดใช้จริง<br/>บันทึก log_refunded_budget = ยอดส่งคืน]
+    MathCheckPart -->|ไม่ใช่| ErrorPart[แจ้งเตือน: ผลรวมยอดใช้จริงและยอดคืนต้องเท่ากับ 5,000 บาท] --> Abort
+    
+    ChooseAction -->|เบิกเพิ่ม| ClearExceed[กรอกยอดใช้จริง spent_from_loan เกิน 5,000 บาท<br/>ระบบตั้งยอดส่งคืน = 0 บาท]
+    ClearExceed --> CalcDiff[คำนวณยอดเบิกเพิ่ม = ยอดใช้จริง - 5,000 บาท]
+    CalcDiff --> CheckBudget{ยอดเบิกเพิ่มไม่เกิน Available Balance ของโครงการ ?}
+    CheckBudget -->|พอ| UpdateExceed[patch t_loan สถานะ = ล้างหนี้แล้ว<br/>บันทึก t_disbursement รายการที่ 1 = 5,000 บาท (ล้างหนี้)<br/>บันทึก t_disbursement รายการที่ 2 = ยอดเบิกเพิ่ม (ตัดงบโครงการ)]
+    CheckBudget -->|ไม่พอ| ErrorBudget[แจ้งเตือน: ยอดเบิกเพิ่มเกินกว่างบประมาณคงเหลือของโครงการ] --> Abort
+
+    UpdateFull --> RecalcAll[Atomic Recalculate: คำนวณ SUM spent และ SUM loan ใหม่]
+    UpdatePart --> RecalcAll
+    UpdateExceed --> RecalcAll
+    
+    RecalcAll --> PatchPlan[patch อัปเดต spent และลดค่า loan ใน m_actionplan]
+    PatchPlan --> InvalidateCache[สั่งล้างแคชระบบ invalidateCache]
+    InvalidateCache --> Success([ล้างหนี้สัญญาเงินยืมและลงประวัติเบิกจ่ายสำเร็จ])
+        </div>
+      </div>
+
+      <!-- 3.4 การปลดล็อกและแก้ไขรายการล้างหนี้ -->
+      <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
+        <h3 class="font-bold text-lg text-amber-900 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-amber-600 text-white text-sm flex items-center justify-center font-bold">3.4</span>
+          การปลดล็อกและแก้ไขรายการล้างหนี้ (Unlock & Edit Cleared Loan) พร้อมคำนวณเบิกจ่ายใหม่
+        </h3>
+        <div class="mermaid flex justify-center bg-white p-5 rounded-xl border border-slate-200">
+flowchart TD
+    Start([เริ่มปลดล็อกและแก้ไขรายการล้างหนี้]) --> OpenModal[คลิกปุ่ม 🔓 ปลดล็อก บนตารางสัญญายืมเงิน]
+    OpenModal --> LoadPrev[ระบบดึงข้อมูลสัญญาเดิม: ยอดเงินยืม, ยอดที่เคยล้าง, วันที่ล้าง]
+    LoadPrev --> InputNew[กรอกยอดใหม่: ใช้จริง/ส่งคืน + บังคับกรอกเหตุผลการแก้ไข]
+    InputNew --> CheckReason{ระบุเหตุผลการแก้ไขแล้วหรือไม่ ?}
+    CheckReason -->|ไม่ระบุ| AlertReason[แจ้งเตือน: กรุณาระบุเหตุผลความจำเป็นในการแก้ไข] --> Abort([ยกเลิก])
+    CheckReason -->|ระบุแล้ว| CheckMath{ตรวจทานตัวเลขใหม่ถูกต้องตามประเภท ?}
+    CheckMath -->|ไม่ถูกต้อง| AlertMath[แจ้งเตือน: ผลรวมตัวเลขไม่ตรงตามสัญญา] --> Abort
+    CheckMath -->|ถูกต้อง| DeleteOld[ลบรายการธุรกรรมเดิมใน t_disbursement และ log_refunded_budget ของสัญญานี้]
+    
+    DeleteOld --> InsertNew[บันทึกธุรกรรมใหม่ตามยอดที่แก้ไข พร้อมแท็ก LOAN_REF]
+    InsertNew --> PatchLoan[patch t_loan: ปรับยอด actual_spent, returned_amount + บันทึก Audit Log เหตุผลการแก้ไข]
+    PatchLoan --> RecalcAtomic[Atomic Recalculate: คำนวณ SUM spent และ SUM loan ของโครงการใหม่แบบ Real-time]
+    RecalcAtomic --> PatchPlan[patch m_actionplan: อัปเดตยอด spent และ loan ล่าสุด]
+    PatchPlan --> RefreshUI[invalidateCache + reloadGlobalData: ยอดคงเหลือโครงการอัปเดตตรงเป๊ะทันที]
+    RefreshUI --> Success([ปลดล็อกและปรับปรุงยอดเบิกจ่ายสะสมสำเร็จ])
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer Note -->
+    <div class="pt-6 border-t border-slate-200 flex items-center justify-between text-base text-slate-500 font-semibold">
+      <div>ระบบบริหารจัดการแผนงานโครงการและงบประมาณ (BMD LOEI)</div>
+      <div>สำนักงานสาธารณสุขจังหวัดเลย</div>
+    </div>
+
+  </div>
+
+</body>
+</html>

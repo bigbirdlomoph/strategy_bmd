@@ -1,0 +1,50 @@
+﻿# ==============================================================================
+# .gitignore for BMD LOEI Project
+# สำนักงานสาธารณสุขจังหวัดเลย
+# ==============================================================================
+
+# Credentials & Secrets (Security Critical - Never commit!)
+.clasprc.json
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+
+# Large Video Recordings & Screen Captures
+*.mp4
+*.mov
+*.avi
+*.mkv
+
+# OS Generated Files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.BIN/
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Logs & Temporary Files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.tmp/
+temp/
+scratch/
+
+# IDE & Editor Configurations
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Node Dependencies
+node_modules/

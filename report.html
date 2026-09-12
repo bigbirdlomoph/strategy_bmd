@@ -1,0 +1,632 @@
+<!-- Report & Gantt Chart Component Templates -->
+
+<!-- 1. Executive Summary & Summary Report Template (Executive Cockpit 5 Dimensions) -->
+<template id="tpl-executive-summary">
+  <div class="space-y-6 font-body">
+    <!-- Header Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-2xs">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base shadow-2xs font-bold">
+          <i class="fa-solid fa-chart-pie"></i>
+        </div>
+        <div>
+          <h2 class="text-sm font-heading font-bold text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
+            Executive Summary Cockpit <span class="text-xs text-slate-500 font-body font-normal">(รายงานสรุปภาพรวมผู้บริหาร)</span>
+          </h2>
+          <div class="text-[11px] text-slate-400 font-body">
+            ประจำปีงบประมาณ พ.ศ. <span class="current-fy-label font-bold text-emerald-700">2570</span> | ข้อมูล ณ วันที่ <span id="exec-as-of-date" class="font-semibold text-slate-600">-</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="printExecutiveBriefing()" class="bg-emerald-800 hover:bg-emerald-900 text-white px-3.5 py-1.5 rounded-xl text-xs font-menu font-bold flex items-center gap-1.5 shadow-2xs transition">
+          <i class="fa-solid fa-print text-emerald-200"></i> พิมพ์สรุปผู้บริหาร A4
+        </button>
+        <button onclick="exportSummaryReportExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-menu font-medium flex items-center gap-1.5 shadow-2xs transition">
+          <i class="fa-solid fa-file-excel text-emerald-100"></i> ส่งออก Excel
+        </button>
+        <button onclick="renderExecutiveSummaryPage(document.getElementById('page-container'))" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-menu flex items-center gap-1.5 border border-slate-200 transition">
+          <i class="fa-solid fa-arrows-rotate text-emerald-600"></i> รีเฟรช
+        </button>
+      </div>
+    </div>
+
+    <!-- มิติที่ 1: Milestone Progress & Traffic Lights (เป้าหมาย 4 ไตรมาส สธ.) -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-emerald-700 text-white flex items-center justify-center text-xs font-bold font-mono">1</span>
+          <h3 class="text-xs font-heading font-bold text-slate-800">
+            เป้าหมายการเบิกจ่ายงบประมาณเทียบเกณฑ์กระทรวงสาธารณสุข 4 ไตรมาส
+          </h3>
+        </div>
+        <div id="exec-traffic-badge" class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-menu font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="exec-traffic-text">กำลังประมวลผล...</span>
+        </div>
+      </div>
+
+      <!-- Milestone Quarters Step Bar -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+        <!-- Q1 -->
+        <div id="exec-box-q1" class="p-3 rounded-xl border transition-all duration-300">
+          <div class="flex items-center justify-between text-[11px] font-menu text-slate-500 mb-1">
+            <span>ไตรมาส 1 (ต.ค.-ธ.ค.)</span>
+            <span class="font-bold text-slate-700">เป้าหมาย 32%</span>
+          </div>
+          <div class="text-base font-bold font-dashboard-num" id="exec-val-q1">0.00%</div>
+          <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+            <div id="exec-bar-q1" class="h-full rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+        <!-- Q2 -->
+        <div id="exec-box-q2" class="p-3 rounded-xl border transition-all duration-300">
+          <div class="flex items-center justify-between text-[11px] font-menu text-slate-500 mb-1">
+            <span>ไตรมาส 2 (ม.ค.-มี.ค.)</span>
+            <span class="font-bold text-slate-700">เป้าหมาย 54%</span>
+          </div>
+          <div class="text-base font-bold font-dashboard-num" id="exec-val-q2">0.00%</div>
+          <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+            <div id="exec-bar-q2" class="h-full rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+        <!-- Q3 -->
+        <div id="exec-box-q3" class="p-3 rounded-xl border transition-all duration-300">
+          <div class="flex items-center justify-between text-[11px] font-menu text-slate-500 mb-1">
+            <span>ไตรมาส 3 (เม.ย.-มิ.ย.)</span>
+            <span class="font-bold text-slate-700">เป้าหมาย 75%</span>
+          </div>
+          <div class="text-base font-bold font-dashboard-num" id="exec-val-q3">0.00%</div>
+          <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+            <div id="exec-bar-q3" class="h-full rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+        <!-- Q4 -->
+        <div id="exec-box-q4" class="p-3 rounded-xl border transition-all duration-300">
+          <div class="flex items-center justify-between text-[11px] font-menu text-slate-500 mb-1">
+            <span>ไตรมาส 4 (ก.ค.-ก.ย.)</span>
+            <span class="font-bold text-slate-700">เป้าหมาย 100%</span>
+          </div>
+          <div class="text-base font-bold font-dashboard-num" id="exec-val-q4">0.00%</div>
+          <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
+            <div id="exec-bar-q4" class="h-full rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Core 4 KPI Stat Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+        <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80">
+          <div class="text-[11px] font-menu text-slate-500 flex items-center justify-between">
+            <span>งบจัดสรรรวม</span>
+            <i class="fa-solid fa-wallet text-slate-400"></i>
+          </div>
+          <div class="text-base sm:text-lg font-bold text-slate-900 font-dashboard-num mt-1">
+            <span id="exec-stat-alloc">0.00</span> <span class="text-xs font-normal text-slate-500">฿</span>
+          </div>
+          <div class="text-[10px] text-slate-400 font-body mt-0.5" id="exec-stat-plan-count">0 แผนงาน/โครงการ</div>
+        </div>
+
+        <div class="bg-blue-50/60 p-3.5 rounded-xl border border-blue-100">
+          <div class="text-[11px] font-menu text-blue-700 flex items-center justify-between">
+            <span>เบิกจ่ายจริงสะสม</span>
+            <i class="fa-solid fa-money-bill-transfer text-blue-500"></i>
+          </div>
+          <div class="text-base sm:text-lg font-bold text-blue-800 font-dashboard-num mt-1">
+            <span id="exec-stat-spent">0.00</span> <span class="text-xs font-normal text-blue-600">฿</span>
+          </div>
+          <div class="text-[10px] text-blue-600 font-menu font-bold mt-0.5">
+            คิดเป็น <span id="exec-stat-percent">0.00%</span> ของงบจัดสรร
+          </div>
+        </div>
+
+        <div class="bg-amber-50/60 p-3.5 rounded-xl border border-amber-100">
+          <div class="text-[11px] font-menu text-amber-700 flex items-center justify-between">
+            <span>เงินยืมสำรองคงค้าง</span>
+            <i class="fa-solid fa-hand-holding-dollar text-amber-500"></i>
+          </div>
+          <div class="text-base sm:text-lg font-bold text-amber-800 font-dashboard-num mt-1">
+            <span id="exec-stat-loan">0.00</span> <span class="text-xs font-normal text-amber-600">฿</span>
+          </div>
+          <div class="text-[10px] text-amber-600 font-body mt-0.5" id="exec-stat-loan-count">0 สัญญารอการล้างหนี้</div>
+        </div>
+
+        <div class="bg-emerald-50/70 p-3.5 rounded-xl border border-emerald-200">
+          <div class="text-[11px] font-menu text-emerald-800 flex items-center justify-between">
+            <span>งบประมาณคงเหลือสุทธิ</span>
+            <i class="fa-solid fa-piggy-bank text-emerald-600"></i>
+          </div>
+          <div class="text-base sm:text-lg font-bold text-emerald-900 font-dashboard-num mt-1">
+            <span id="exec-stat-bal">0.00</span> <span class="text-xs font-normal text-emerald-700">฿</span>
+          </div>
+          <div class="text-[10px] text-emerald-700 font-body mt-0.5">พร้อมสำหรับบริหารจัดการต่อ</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- มิติที่ 2: โครงสร้างงบประมาณ 5 ก้อน & FOCUS เงินบำรุง สสจ.เลย & ภาพรวมพื้นที่ -->
+    <div class="space-y-4">
+      <!-- ⭐ SPECIAL FOCUS CARD: สถานะเงินบำรุง สสจ.เลย (Discretionary Fund) -->
+      <div class="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 rounded-2xl p-4 sm:p-5 text-white shadow-md space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-600/60 pb-2.5">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-white/20 backdrop-blur-md flex items-center justify-center text-emerald-200 text-sm">
+              <i class="fa-solid fa-star"></i>
+            </div>
+            <div>
+              <h3 class="text-xs sm:text-sm font-heading font-bold text-white flex items-center gap-1.5">
+                Focus แหล่งงบประมาณ: เงินบำรุง สสจ.เลย <span class="text-[11px] font-normal text-emerald-200">(รวมหมวด HRD & หลักสูตร)</span>
+              </h3>
+            </div>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-menu font-bold bg-emerald-500/40 text-emerald-100 border border-emerald-400/30">
+            เงินรายได้หน่วยงาน (Discretionary Fund)
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div class="bg-white/10 backdrop-blur-md p-3 rounded-xl border border-white/10">
+            <div class="text-[10px] text-emerald-200 font-menu">จัดสรรเงินบำรุงรวม</div>
+            <div class="text-sm sm:text-base font-bold font-dashboard-num text-white mt-0.5">
+              <span id="exec-focus-bamrung-alloc">0.00</span> ฿
+            </div>
+          </div>
+          <div class="bg-white/10 backdrop-blur-md p-3 rounded-xl border border-white/10">
+            <div class="text-[10px] text-blue-200 font-menu">เบิกจ่ายจริง</div>
+            <div class="text-sm sm:text-base font-bold font-dashboard-num text-blue-100 mt-0.5">
+              <span id="exec-focus-bamrung-spent">0.00</span> ฿
+            </div>
+          </div>
+          <div class="bg-white/10 backdrop-blur-md p-3 rounded-xl border border-white/10">
+            <div class="text-[10px] text-amber-200 font-menu">เงินยืมคงค้าง</div>
+            <div class="text-sm sm:text-base font-bold font-dashboard-num text-amber-100 mt-0.5">
+              <span id="exec-focus-bamrung-loan">0.00</span> ฿
+            </div>
+          </div>
+          <div class="bg-white/10 backdrop-blur-md p-3 rounded-xl border border-white/10">
+            <div class="text-[10px] text-emerald-200 font-menu">คงเหลือเงินบำรุงสุทธิ</div>
+            <div class="text-sm sm:text-base font-bold font-dashboard-num text-emerald-200 mt-0.5">
+              <span id="exec-focus-bamrung-bal">0.00</span> ฿
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-emerald-100 pt-1 font-menu">
+          <div class="flex items-center gap-2">
+            <span>ความก้าวหน้าการใช้จ่ายเงินบำรุง:</span>
+            <span id="exec-focus-bamrung-pct" class="font-bold text-white font-dashboard-num">0.00%</span>
+          </div>
+          <div class="w-44 bg-emerald-950/60 rounded-full h-2 overflow-hidden border border-emerald-600/40">
+            <div id="exec-focus-bamrung-bar" class="bg-emerald-300 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts & Tables Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 5 Budget Sources Table -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
+          <div>
+            <div class="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <h4 class="font-heading font-semibold text-slate-800 text-xs flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-emerald-700 text-white flex items-center justify-center text-xs font-bold font-mono">2</span>
+                ตารางสรุปงบประมาณจำแนกตาม 5 แหล่งเงินหลัก
+              </h4>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse font-table text-xs">
+                <thead>
+                  <tr class="bg-slate-100/80 text-slate-700 border-b border-slate-200 text-[11px]">
+                    <th class="py-2.5 px-3.5 font-semibold">ประเภทงบประมาณ / แหล่งเงิน</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">จัดสรร (บาท)</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">เบิกจ่าย (บาท)</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">เงินยืม (บาท)</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">คงเหลือสุทธิ (บาท)</th>
+                    <th class="py-2.5 px-3 font-semibold text-center">% เบิกจ่าย</th>
+                  </tr>
+                </thead>
+                <tbody id="tbl-body-exec-sources" class="divide-y divide-slate-100">
+                  <!-- Dynamic rows inserted via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Donut Chart overall & Top 5 Districts -->
+        <div class="lg:col-span-4 space-y-4">
+          <!-- Donut Chart -->
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <h4 class="font-heading font-semibold text-slate-800 text-xs flex items-center gap-1.5 mb-2">
+              <i class="fa-solid fa-chart-pie text-emerald-600"></i> สัดส่วนงบประมาณตามแหล่งเงิน
+            </h4>
+            <div class="relative h-44 w-full flex items-center justify-center">
+              <canvas id="chart-overall-pie"></canvas>
+            </div>
+          </div>
+
+          <!-- Top 5 Districts Summary Box -->
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h4 class="font-heading font-semibold text-slate-800 text-xs flex items-center gap-1.5">
+                <i class="fa-solid fa-map-location-dot text-teal-600"></i> Top 5 อำเภอที่ได้รับงบสูงสุด
+              </h4>
+              <a onclick="navigateTo('district_report')" class="text-[10px] text-emerald-700 hover:underline font-menu font-bold cursor-pointer">
+                ดู 14 อำเภอ <i class="fa-solid fa-arrow-right text-[8px]"></i>
+              </a>
+            </div>
+            <div id="exec-top-districts-container" class="space-y-1.5 text-xs">
+              <!-- Dynamic Top 5 Districts -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- มิติที่ 3: Performance Leaderboard (จัดอันดับกลุ่มงาน Top 3 vs เร่งรัด) -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-emerald-700 text-white flex items-center justify-center text-xs font-bold font-mono">3</span>
+          <h3 class="text-xs font-heading font-bold text-slate-800">
+            จัดอันดับผลงานการบริหารงบประมาณรายกลุ่มงาน (Departmental Leaderboard)
+          </h3>
+        </div>
+        <span class="text-[11px] text-slate-400 font-body">คลิกที่ชื่อกลุ่มงานเพื่อดูโครงการย่อย (Drill-down)</span>
+      </div>
+
+      <!-- Top 3 vs Focus Watchlist Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Top 3 Performers -->
+        <div class="bg-emerald-50/60 rounded-xl p-3.5 border border-emerald-200/80 space-y-2.5">
+          <div class="flex items-center justify-between font-heading font-bold text-xs text-emerald-900">
+            <span class="flex items-center gap-1.5">
+              <i class="fa-solid fa-trophy text-amber-500 text-sm"></i> 3 อันดับแรก เบิกจ่ายสูงสุด (Top Performers)
+            </span>
+          </div>
+          <div id="exec-top3-workgroups-container" class="space-y-2">
+            <!-- Dynamic Top 3 Items -->
+          </div>
+        </div>
+
+        <!-- Focus Watchlist -->
+        <div class="bg-amber-50/50 rounded-xl p-3.5 border border-amber-200/80 space-y-2.5">
+          <div class="flex items-center justify-between font-heading font-bold text-xs text-amber-900">
+            <span class="flex items-center gap-1.5">
+              <i class="fa-solid fa-triangle-exclamation text-amber-600 text-sm"></i> กลุ่มงานที่ต้องติดตามเร่งรัด (Focus List)
+            </span>
+          </div>
+          <div id="exec-focus-workgroups-container" class="space-y-2">
+            <!-- Dynamic Focus Items -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Full Workgroup Progress Table -->
+      <div class="border border-slate-200 rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse font-table text-xs">
+            <thead>
+              <tr class="bg-slate-100/80 text-slate-700 border-b border-slate-200 text-[11px]">
+                <th class="py-2.5 px-3.5 font-semibold">กลุ่มงาน (Workgroup)</th>
+                <th class="py-2.5 px-3 font-semibold text-center">โครงการ</th>
+                <th class="py-2.5 px-3 font-semibold text-right">จัดสรร (บาท)</th>
+                <th class="py-2.5 px-3 font-semibold text-right">เบิกจ่าย (บาท)</th>
+                <th class="py-2.5 px-3 font-semibold text-center">ความก้าวหน้า (% เบิกจ่าย)</th>
+                <th class="py-2.5 px-3 font-semibold text-right">คงเหลือสุทธิ (บาท)</th>
+                <th class="py-2.5 px-3 font-semibold text-center">เจาะลึก</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-body-exec-workgroups" class="divide-y divide-slate-100">
+              <!-- Dynamic rows inserted via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- มิติที่ 4: Financial Compliance & Loan Risk (กำกับวินัยเงินยืม 30 วัน) -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-emerald-700 text-white flex items-center justify-center text-xs font-bold font-mono">4</span>
+          <h3 class="text-xs font-heading font-bold text-slate-800">
+            การกำกับวินัยการเงินและสัญญาเงินยืมทดรองราชการ (Financial Compliance & Loan Risk)
+          </h3>
+        </div>
+        <span class="text-[11px] text-slate-400 font-body">กำหนดล้างหนี้ภายใน 30 วันตามระเบียบกระทรวงการคลัง</span>
+      </div>
+
+      <div id="exec-loan-alert-box" class="space-y-3">
+        <!-- Dynamic Loan Watchlist inserted via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EXECUTIVE WORKGROUP DRILL-DOWN -->
+  <div id="modal-exec-drilldown" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-4xl w-full p-6 space-y-4 relative max-h-[90vh] flex flex-col animate-fade-in">
+      <button onclick="closeExecDrilldownModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-lg">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-folder-open"></i>
+          </div>
+          <div>
+            <h3 id="exec-modal-title" class="text-sm font-heading font-bold text-slate-800">รายละเอียดโครงการ</h3>
+            <p id="exec-modal-subtitle" class="text-[11px] text-slate-400 font-body">รายการแผนงานและสถานะการเบิกจ่าย</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-y-auto flex-1 border border-slate-200 rounded-2xl">
+        <table class="w-full text-left border-collapse font-table text-xs">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 text-[11px] sticky top-0 bg-slate-100 z-10">
+              <th class="py-2.5 px-3 font-semibold w-16 text-center">ลำดับ</th>
+              <th class="py-2.5 px-3 font-semibold">ชื่อโครงการ / กิจกรรม</th>
+              <th class="py-2.5 px-3 font-semibold">แหล่งงบประมาณ</th>
+              <th class="py-2.5 px-3 font-semibold text-right">จัดสรร</th>
+              <th class="py-2.5 px-3 font-semibold text-right">เบิกจ่าย</th>
+              <th class="py-2.5 px-3 font-semibold text-right">เงินยืม</th>
+              <th class="py-2.5 px-3 font-semibold text-right">คงเหลือ</th>
+              <th class="py-2.5 px-3 font-semibold text-center">สถานะ</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-body-exec-drilldown" class="divide-y divide-slate-100 text-slate-700">
+            <!-- Inserted via JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex justify-end pt-2">
+        <button onclick="closeExecDrilldownModal()" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-menu transition">
+          ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+
+<!-- 2. Gantt Chart / Project Tracking Template -->
+<template id="tpl-gantt-tracking">
+  <div class="space-y-4 font-body">
+    <!-- Header Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
+      <div class="flex items-center gap-2">
+        <h2 class="text-sm font-heading font-bold text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
+          <i class="fa-solid fa-bars-progress text-emerald-600"></i> ติดตามความก้าวหน้าโครงการ
+        </h2>
+        <span class="hidden lg:inline-block text-[11px] text-slate-400 font-body">| ติดตามแผนปฏิบัติการและผลการเบิกจ่ายจริง</span>
+      </div>
+
+      <!-- Controls & Filters -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Fiscal Year Selector -->
+        <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-xl">
+          <span class="text-[11px] text-slate-500 font-menu whitespace-nowrap">ปีงบ:</span>
+          <select id="gantt-filter-fy" onchange="onGanttFYChange()" class="bg-transparent text-xs font-semibold text-emerald-800 focus:outline-none cursor-pointer">
+            <!-- Dynamic FY options inserted via JS -->
+          </select>
+        </div>
+
+        <!-- Dual Mode View Toggle -->
+        <div class="inline-flex p-0.5 bg-slate-100 rounded-xl border border-slate-200 text-xs font-menu">
+          <button id="btn-gantt-mode-timeline" onclick="switchGanttMode('timeline')" class="px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition bg-white text-emerald-800 shadow-2xs font-semibold">
+            <i class="fa-solid fa-chart-gantt text-emerald-600"></i> <span class="hidden sm:inline">มุมมอง</span> Timeline
+          </button>
+          <button id="btn-gantt-mode-calendar" onclick="switchGanttMode('calendar')" class="px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition text-slate-600 hover:text-slate-900 font-medium">
+            <i class="fa-regular fa-calendar-check text-blue-600"></i> <span class="hidden sm:inline">ปฏิทิน</span>กิจกรรมรายเดือน
+          </button>
+        </div>
+
+        <!-- Keyword Search -->
+        <div class="relative">
+          <input type="text" id="gantt-search-input" onkeyup="filterGanttView()" placeholder="ค้นหาชื่อ/กิจกรรม..." class="pl-8 pr-3 py-1 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none w-36 sm:w-48 font-body">
+          <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2 text-slate-400 text-xs"></i>
+        </div>
+
+        <!-- Workgroup Filter -->
+        <select id="gantt-filter-workgroup" onchange="filterGanttView()" class="border border-slate-300 rounded-xl px-2.5 py-1 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none max-w-[150px] truncate">
+          <option value="">-- ทุกกลุ่มงาน --</option>
+        </select>
+
+        <!-- Timeline Accordion Controls (Only for Timeline mode) -->
+        <div id="gantt-accordion-btns" class="flex items-center gap-1">
+          <button onclick="toggleAllGanttProjects(true)" title="ขยายทุกโครงการ" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-lg text-xs font-menu flex items-center gap-1 border border-slate-300 transition">
+            <i class="fa-solid fa-angles-down text-emerald-600"></i> <span class="hidden md:inline">ขยาย</span>
+          </button>
+          <button onclick="toggleAllGanttProjects(false)" title="ย่อทุกโครงการ" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-1 rounded-lg text-xs font-menu flex items-center gap-1 border border-slate-300 transition">
+            <i class="fa-solid fa-angles-up text-slate-500"></i> <span class="hidden md:inline">ย่อ</span>
+          </button>
+        </div>
+
+        <!-- Refresh Button -->
+        <button onclick="renderGanttChart()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1 rounded-lg text-xs font-menu flex items-center gap-1 shadow-2xs transition">
+          <i class="fa-solid fa-arrows-rotate"></i> <span class="hidden sm:inline">รีเฟรช</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Small Summary Stat Bar (Overall) -->
+    <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs font-menu text-slate-700 shadow-2xs">
+      <div class="flex items-center gap-2 font-bold text-slate-800">
+        <i class="fa-solid fa-calculator text-emerald-600 text-sm"></i> สรุปผลภาพรวมปีงบประมาณ <span id="gantt-stat-fy" class="text-emerald-700 font-dashboard-num">2570</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-4 sm:gap-6">
+        <div>จำนวน: <span id="gantt-stat-total" class="font-bold text-slate-900 font-dashboard-num text-sm">0</span> โครงการ (<span id="gantt-stat-act-total" class="font-bold text-emerald-700 font-dashboard-num">0</span> กิจกรรม)</div>
+        <div>รวมจัดสรร: <span id="gantt-stat-alloc" class="font-bold text-emerald-700 font-dashboard-num text-sm">0.00 ฿</span></div>
+        <div>รวมเบิกจ่าย: <span id="gantt-stat-spent" class="font-bold text-blue-600 font-dashboard-num text-sm">0.00 ฿</span></div>
+        <div>รวมคงเหลือ: <span id="gantt-stat-bal" class="font-bold text-amber-600 font-dashboard-num text-sm">0.00 ฿</span></div>
+      </div>
+    </div>
+
+    <!-- ==================================================== -->
+    <!-- MODE 1: VISUAL GANTT TIMELINE TABLE WITH PAGINATION  -->
+    <!-- ==================================================== -->
+    <div id="gantt-container-timeline" class="space-y-3">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-heading font-semibold text-slate-800 text-xs flex items-center gap-2">
+            <i class="fa-regular fa-calendar-days text-emerald-600"></i> แผนภูมิการดำเนินงานปีงบประมาณ <span id="gantt-timeline-fy-label" class="current-fy-label font-bold text-emerald-700">2570</span> (ต.ค. - ก.ย.)
+          </h3>
+          <div class="flex flex-wrap items-center gap-4 text-xs font-body">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-emerald-600 inline-block shadow-2xs"></span> ช่วงเวลาตามแผน (Plan)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-blue-500 inline-block shadow-2xs"></span> มีการเบิกจ่ายจริง (Disbursed)</span>
+            <span class="text-slate-400 text-[11px] font-menu"><i class="fa-solid fa-circle-info text-blue-500"></i> คลิกแถวโครงการเพื่อ ย่อ/ขยาย กิจกรรมย่อย</span>
+          </div>
+        </div>
+
+        <!-- Gantt Scrollable Grid -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse font-table text-xs">
+            <thead>
+              <tr class="bg-slate-800 text-white divide-x divide-slate-700 text-[11px]">
+                <th class="py-2.5 px-3 w-72 sticky left-0 bg-slate-800 z-10 font-semibold">กลุ่มงาน / โครงการ / กิจกรรม</th>
+                <th class="py-2 text-center w-16">ต.ค.</th>
+                <th class="py-2 text-center w-16">พ.ย.</th>
+                <th class="py-2 text-center w-16">ธ.ค.</th>
+                <th class="py-2 text-center w-16">ม.ค.</th>
+                <th class="py-2 text-center w-16">ก.พ.</th>
+                <th class="py-2 text-center w-16">มี.ค.</th>
+                <th class="py-2 text-center w-16">เม.ย.</th>
+                <th class="py-2 text-center w-16">พ.ค.</th>
+                <th class="py-2 text-center w-16">มิ.ย.</th>
+                <th class="py-2 text-center w-16">ก.ค.</th>
+                <th class="py-2 text-center w-16">ส.ค.</th>
+                <th class="py-2 text-center w-16">ก.ย.</th>
+                <th class="py-2 text-center w-24">สถานะ</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-body-gantt" class="divide-y divide-slate-100 text-slate-700">
+              <!-- Dynamic Gantt Rows Inserted via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Timeline Pagination Controls Bar -->
+        <div id="gantt-pagination-bar" class="p-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs font-menu text-slate-600">
+          <div class="flex items-center gap-2">
+            <span id="gantt-page-info">กำลังโหลดข้อมูล...</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5">
+              <span>แสดง:</span>
+              <select id="gantt-page-size" onchange="changeGanttPageSize(this.value)" class="border border-slate-300 rounded-lg px-2 py-0.5 text-xs bg-white focus:outline-none">
+                <option value="10">10 แถว</option>
+                <option value="20" selected>20 แถว</option>
+                <option value="50">50 แถว</option>
+                <option value="9999">แสดงทั้งหมด</option>
+              </select>
+            </div>
+            <div id="gantt-page-buttons" class="flex items-center gap-1">
+              <!-- Page nav buttons generated via JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================================================== -->
+    <!-- MODE 2: MONTHLY ACTIVITY CALENDAR VIEW               -->
+    <!-- ==================================================== -->
+    <div id="gantt-container-calendar" class="space-y-4 hidden">
+      <!-- 12-Month Tabs Selector -->
+      <div class="bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs">
+        <div class="text-[11px] font-semibold text-slate-500 mb-1.5 px-2 flex items-center justify-between">
+          <span><i class="fa-regular fa-calendar-days text-emerald-600"></i> เลือกเดือนตามปีงบประมาณ <span id="gantt-cal-fy-label" class="text-emerald-700 font-bold">2570</span> (ต.ค. - ก.ย.):</span>
+          <span class="text-slate-400 font-normal">ตัวเลขในวงเล็บคือจำนวนกิจกรรมที่มีแผนในเดือนนั้น</span>
+        </div>
+        <div id="gantt-month-tabs" class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-1.5">
+          <!-- Month tab buttons generated dynamically via JS -->
+        </div>
+      </div>
+
+      <!-- Selected Month Header & Summary Cards -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h3 class="font-heading font-bold text-slate-800 text-sm flex items-center gap-2">
+              <i class="fa-solid fa-calendar-day text-blue-600"></i>
+              รายการกิจกรรมประจำเดือน <span id="gantt-selected-month-title" class="text-blue-700 font-bold">ตุลาคม</span> ปีงบประมาณ <span id="gantt-selected-month-fy" class="text-emerald-700 font-bold">2570</span>
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5 font-body">รายการโครงการและกิจกรรมที่มีเป้าหมายดำเนินการหรือมีผลเบิกจ่ายในเดือนนี้</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs font-menu">
+            <div class="bg-blue-50 text-blue-800 border border-blue-200/80 px-3 py-1 rounded-xl">
+              กิจกรรมเดือนนี้: <strong id="gantt-month-stat-count" class="font-dashboard-num text-sm">0</strong> รายการ
+            </div>
+            <div class="bg-emerald-50 text-emerald-800 border border-emerald-200/80 px-3 py-1 rounded-xl">
+              งบประมาณตามแผน: <strong id="gantt-month-stat-alloc" class="font-dashboard-num text-sm">0.00</strong> ฿
+            </div>
+            <div class="bg-amber-50 text-amber-800 border border-amber-200/80 px-3 py-1 rounded-xl">
+              เบิกจ่ายแล้ว: <strong id="gantt-month-stat-spent" class="font-dashboard-num text-sm">0.00</strong> ฿
+            </div>
+          </div>
+        </div>
+
+        <!-- Monthly Accordion Controls & Info -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="text-[11px] text-slate-500 font-menu flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-info text-blue-500"></i>
+            <span>คลิกที่แถวโครงการเพื่อ <strong>ย่อ/ขยาย</strong> รายการกิจกรรมย่อยในเดือนนี้</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="toggleAllGanttMonthProjects(true)" title="ขยายทุกโครงการ" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg text-xs font-menu flex items-center gap-1 border border-slate-300 transition">
+              <i class="fa-solid fa-angles-down text-blue-600"></i> ขยายทั้งหมด
+            </button>
+            <button onclick="toggleAllGanttMonthProjects(false)" title="ย่อทุกโครงการ" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg text-xs font-menu flex items-center gap-1 border border-slate-300 transition">
+              <i class="fa-solid fa-angles-up text-slate-500"></i> ย่อทั้งหมด
+            </button>
+          </div>
+        </div>
+
+        <!-- Monthly Activity Table -->
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse font-table text-xs">
+            <thead>
+              <tr class="bg-slate-800 text-white divide-x divide-slate-700 text-[11px]">
+                <th class="py-2.5 px-3 w-10 text-center">#</th>
+                <th class="py-2.5 px-3 w-72">โครงการ / กิจกรรม</th>
+                <th class="py-2.5 px-3 w-36">กลุ่มงาน</th>
+                <th class="py-2.5 px-3 w-28 text-right">งบจัดสรร (฿)</th>
+                <th class="py-2.5 px-3 w-28 text-right">เบิกจ่าย (฿)</th>
+                <th class="py-2.5 px-3 w-24 text-right">เงินยืม (฿)</th>
+                <th class="py-2.5 px-3 w-28 text-right">คงเหลือ (฿)</th>
+                <th class="py-2.5 px-3 w-24 text-center">สถานะ</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-body-gantt-month" class="divide-y divide-slate-100 text-slate-700">
+              <!-- Dynamic Monthly Activity Rows Inserted via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Monthly Pagination Controls Bar -->
+        <div id="gantt-month-pagination-bar" class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs font-menu text-slate-600">
+          <div class="flex items-center gap-2">
+            <span id="gantt-month-page-info">กำลังโหลดข้อมูล...</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5">
+              <span>แสดง:</span>
+              <select id="gantt-month-page-size" onchange="changeGanttMonthPageSize(this.value)" class="border border-slate-300 rounded-lg px-2 py-0.5 text-xs bg-white focus:outline-none">
+                <option value="10" selected>10 โครงการ</option>
+                <option value="20">20 โครงการ</option>
+                <option value="50">50 โครงการ</option>
+                <option value="9999">แสดงทั้งหมด</option>
+              </select>
+            </div>
+            <div id="gantt-month-page-buttons" class="flex items-center gap-1">
+              <!-- Page nav buttons generated via JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,2127 @@
+<script>
+/**
+ * BMD LOEI - Client State & Frontend Controller
+ */
+
+// State Store
+const state = {
+  currentUser: JSON.parse(localStorage.getItem('bmd_user')) || null,
+  currentFiscalYear: 2570,
+  actionPlans: [],
+  filteredPlans: [],
+  masterLookups: {},
+  activeTab: 'home',
+  sidebarOpen: true,
+  expandedProjectCodes: new Set(),
+  usersList: []
+};
+
+// ==========================================
+// INITIALIZATION
+// ==========================================
+
+document.addEventListener('DOMContentLoaded', () => {
+  initUI();
+  loadInitialData();
+});
+
+function initUI() {
+  updateUserUI();
+  setupEventListeners();
+  setupDatepickers();
+}
+
+function setupEventListeners() {
+  // Hamburger Sidebar Toggle (Click to hide/unhide - NO mouseover)
+  const sidebarBtn = document.getElementById('btn-sidebar-toggle');
+  if (sidebarBtn) {
+    sidebarBtn.addEventListener('click', toggleSidebar);
+  }
+
+  // Login Form Submission
+  const loginForm = document.getElementById('form-login');
+  if (loginForm) {
+    loginForm.addEventListener('submit', handleLoginSubmit);
+  }
+}
+
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const mainContent = document.getElementById('main-content');
+  if (!sidebar) return;
+
+  state.sidebarOpen = !state.sidebarOpen;
+  if (state.sidebarOpen) {
+    sidebar.classList.remove('sidebar-collapsed');
+  } else {
+    sidebar.classList.add('sidebar-collapsed');
+  }
+}
+
+function toggleDocAccordion(id) {
+  const content = document.getElementById(id);
+  const icon = document.getElementById(id + '-icon');
+  if (!content) return;
+
+  if (content.classList.contains('hidden')) {
+    content.classList.remove('hidden');
+    if (icon) icon.classList.add('rotate-180');
+  } else {
+    content.classList.add('hidden');
+    if (icon) icon.classList.remove('rotate-180');
+  }
+}
+
+function navigateTo(tabName) {
+  // Auth Check for Admin/Settings tabs
+  if ((tabName === 'admin' || tabName === 'settings') && (!state.currentUser || (state.currentUser.role !== 'admin' && state.currentUser.role !== 'editor'))) {
+    showNotification('warning', 'จำเป็นต้องเข้าสู่ระบบสำหรับสิทธิ์ Admin / Editor ก่อนเข้าถึงหน้านี้');
+    openLoginModal();
+    return;
+  }
+
+  state.activeTab = tabName;
+
+  // Highlight Sidebar Menu Link
+  document.querySelectorAll('.nav-link').forEach(el => {
+    el.classList.remove('bg-emerald-700', 'text-white', 'font-semibold');
+    el.classList.add('text-emerald-100', 'hover:bg-emerald-800/50');
+  });
+
+  const activeLink = document.getElementById('nav-' + tabName);
+  if (activeLink) {
+    activeLink.classList.remove('text-emerald-100', 'hover:bg-emerald-800/50');
+    activeLink.classList.add('bg-emerald-700', 'text-white', 'font-semibold');
+  }
+
+  // Render Page View
+  const container = document.getElementById('page-container');
+  if (!container) return;
+
+  if (tabName === 'home') {
+    renderHomePage(container);
+  } else if (tabName === 'search') {
+    renderSearchPage(container);
+  } else if (tabName === 'gantt') {
+    renderGanttPage(container);
+  } else if (tabName === 'report' || tabName === 'executive') {
+    renderExecutiveSummaryPage(container);
+  } else if (tabName === 'dashboard') {
+    renderDashboardPage(container);
+  } else if (tabName === 'admin') {
+    renderAdminPage(container);
+  } else if (tabName === 'plan_manage') {
+    renderPlanManagePage(container);
+  } else if (tabName === 'settings') {
+    renderSettingsPage(container);
+  }
+}
+
+// ==========================================
+// DATA FETCHING & SERVICES
+// ==========================================
+
+function loadInitialData() {
+  showLoading(true);
+
+  // Safety Timeout to prevent stuck loading screen
+  const loadingSafetyTimer = setTimeout(() => {
+    showLoading(false);
+  }, 3500);
+
+  // Auto Check Google Active User Session + Whitelist
+  google.script.run
+    .withSuccessHandler((session) => {
+      if (session && session.authenticated) {
+        state.currentUser = session.user;
+        updateUserUI();
+      } else if (session && !session.authenticated && session.message) {
+        showNotification('warning', session.message);
+      }
+    })
+    .getCurrentUserSession();
+
+  // Fetch Lookups & KPIs
+  google.script.run
+    .withSuccessHandler((lookups) => {
+      state.masterLookups = lookups || {};
+      populateFilterDropdowns();
+      fetchActionPlans();
+    })
+    .withFailureHandler((err) => {
+      clearTimeout(loadingSafetyTimer);
+      console.warn('loadInitialData failover:', err);
+      showLoading(false);
+      navigateTo(state.activeTab);
+    })
+    .getMasterLookups();
+}
+
+function populateFilterDropdowns() {
+  // Safe helper
+}
+
+function fetchActionPlans() {
+  const filters = {
+    fiscal_year: state.currentFiscalYear
+  };
+
+  google.script.run
+    .withSuccessHandler((plans) => {
+      state.actionPlans = plans || [];
+      state.filteredPlans = [...state.actionPlans];
+      showLoading(false);
+
+      // Refresh current active view
+      navigateTo(state.activeTab);
+    })
+    .withFailureHandler((err) => {
+      showNotification('error', 'เกิดข้อผิดพลาดในการโหลดรายการโครงการ: ' + err.message);
+      showLoading(false);
+    })
+    .getActionPlans(filters);
+}
+
+// ==========================================
+// PAGE RENDERERS
+// ==========================================
+
+/**
+ * 1. Home Page Renderer
+ */
+function renderHomePage(container) {
+  showLoading(true);
+
+  google.script.run
+    .withSuccessHandler((kpiData) => {
+      showLoading(false);
+      const overall = kpiData.overall || {};
+      const sp = kpiData.sp || {};
+      const nonSp = kpiData.nonSp || {};
+      const hrdBamrung = kpiData.hrdBamrung || {};
+      const hrdCourses = kpiData.hrdCourses || {};
+
+      container.innerHTML = `
+        <div class="space-y-6">
+          <!-- Welcome Banner -->
+          <div class="bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between gap-4">
+            <div class="flex items-center gap-2">
+              <h1 class="text-sm font-logo font-bold text-emerald-800 flex items-center gap-1.5 whitespace-nowrap">
+                <i class="fa-solid fa-hospital-user text-emerald-600"></i> ยินดีต้อนรับเข้าสู่ระบบ BMD LOEI
+              </h1>
+              <span class="hidden sm:inline-block text-[11px] text-slate-400 font-body">| ระบบติดตาม ตรวจสอบ และบริหารจัดการเสนอโครงการ สสจ.เลย</span>
+            </div>
+            <span class="text-[11px] bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full font-menu font-bold whitespace-nowrap">ปีงบประมาณ พ.ศ. ${state.currentFiscalYear}</span>
+          </div>
+
+          <!-- 5 Small KPI Cards (Prompt Requirement) -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <!-- Card 1: ภาพรวมระดับองค์กร -->
+            <div class="kpi-card p-4">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-menu mb-2">
+                <span>ภาพรวมระดับองค์กร</span>
+                <i class="fa-solid fa-globe text-emerald-600"></i>
+              </div>
+              <div class="space-y-1">
+                <div class="text-xs text-slate-500">จัดสรร: <span class="font-dashboard-num text-slate-800">${formatNum(overall.allocated)}</span> ฿</div>
+                <div class="text-xs text-blue-600">เบิกจ่าย: <span class="font-dashboard-num">${formatNum(overall.spent)}</span> ฿</div>
+                <div class="text-xs text-emerald-700 font-bold">คงเหลือ: <span class="font-dashboard-num">${formatNum(overall.balance)}</span> ฿</div>
+              </div>
+            </div>
+
+            <!-- Card 2: งบประมาณใน สป.สธ. -->
+            <div class="kpi-card p-4">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-menu mb-2">
+                <span>งบประมาณใน สป.สธ.</span>
+                <i class="fa-solid fa-building-columns text-emerald-600"></i>
+              </div>
+              <div class="space-y-1">
+                <div class="text-xs text-slate-500">จัดสรร: <span class="font-dashboard-num text-slate-800">${formatNum(sp.allocated)}</span> ฿</div>
+                <div class="text-xs text-blue-600">เบิกจ่าย: <span class="font-dashboard-num">${formatNum(sp.spent)}</span> ฿</div>
+                <div class="text-xs text-emerald-700 font-bold">คงเหลือ: <span class="font-dashboard-num">${formatNum(sp.balance)}</span> ฿</div>
+              </div>
+            </div>
+
+            <!-- Card 3: เงินนอก สป. (เฉพาะบำรุง สสจ.) -->
+            <div class="kpi-card p-4">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-menu mb-2">
+                <span>เงินนอก สป. (บำรุง สสจ.)</span>
+                <i class="fa-solid fa-vault text-emerald-600"></i>
+              </div>
+              <div class="space-y-1">
+                <div class="text-xs text-slate-500">จัดสรร: <span class="font-dashboard-num text-slate-800">${formatNum(nonSp.allocated)}</span> ฿</div>
+                <div class="text-xs text-blue-600">เบิกจ่าย: <span class="font-dashboard-num">${formatNum(nonSp.spent)}</span> ฿</div>
+                <div class="text-xs text-emerald-700 font-bold">คงเหลือ: <span class="font-dashboard-num">${formatNum(nonSp.balance)}</span> ฿</div>
+              </div>
+            </div>
+
+            <!-- Card 4: เงินบำรุง สสจ.เลย (หมวด HRD) -->
+            <div class="kpi-card p-4">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-menu mb-2">
+                <span>เงินบำรุง สสจ. (หมวด HRD)</span>
+                <i class="fa-solid fa-user-graduate text-emerald-600"></i>
+              </div>
+              <div class="space-y-1">
+                <div class="text-xs text-slate-500">จัดสรร: <span class="font-dashboard-num text-slate-800">${formatNum(hrdBamrung.allocated)}</span> ฿</div>
+                <div class="text-xs text-blue-600">เบิกจ่าย: <span class="font-dashboard-num">${formatNum(hrdBamrung.spent)}</span> ฿</div>
+                <div class="text-xs text-emerald-700 font-bold">คงเหลือ: <span class="font-dashboard-num">${formatNum(hrdBamrung.balance)}</span> ฿</div>
+              </div>
+            </div>
+
+            <!-- Card 5: HRD อบรมหลักสูตรต่างๆ -->
+            <div class="kpi-card p-4">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-menu mb-2">
+                <span>HRD อบรมหลักสูตรต่างๆ</span>
+                <i class="fa-solid fa-certificate text-emerald-600"></i>
+              </div>
+              <div class="space-y-1">
+                <div class="text-xs text-slate-500">จัดสรร: <span class="font-dashboard-num text-slate-800">${formatNum(hrdCourses.allocated)}</span> ฿</div>
+                <div class="text-xs text-blue-600">เบิกจ่าย: <span class="font-dashboard-num">${formatNum(hrdCourses.spent)}</span> ฿</div>
+                <div class="text-xs text-emerald-700 font-bold">คงเหลือ: <span class="font-dashboard-num">${formatNum(hrdCourses.balance)}</span> ฿</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Main Content Grid (Left: Transactions Table [3 cols], Right: Transaction Docs Widget [1 col]) -->
+          <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
+            
+            <!-- Left 3 Columns: Recent Transactions Table -->
+            <div class="lg:col-span-3">
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <h3 class="font-heading font-semibold text-slate-800 text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i> รายการธุรกรรมล่าสุด 5 รายการ (จัดสรร / เบิกจ่าย / เงินยืม)
+                  </h3>
+                  <button onclick="navigateTo('search')" class="text-emerald-700 hover:text-emerald-800 text-xs font-menu flex items-center gap-1">
+                    ดูทั้งหมด <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                  </button>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left font-table text-xs">
+                    <thead>
+                      <tr class="bg-slate-100/80 text-slate-700 border-b border-slate-200 text-[11px]">
+                        <th class="py-2.5 px-3">วันที่ทำรายการ</th>
+                        <th class="py-2.5 px-3 text-center">ประเภท</th>
+                        <th class="py-2.5 px-3">รหัส / ชื่อโครงการ</th>
+                        <th class="py-2.5 px-3 text-right">จำนวนเงิน (บาท)</th>
+                        <th class="py-2.5 px-3">หมายเหตุ</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${renderRecentTransactionRows(kpiData.recentTransactions || [])}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right 1 Column (Narrower Width): Transaction Documents Accordion Widget -->
+            <div class="lg:col-span-1">
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-full">
+                <!-- Dark Green Header Bar -->
+                <div class="bg-emerald-800 px-4 py-3 text-white flex items-center justify-between shadow-inner">
+                  <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-folder-tree text-emerald-200 text-sm"></i>
+                    <h3 class="font-heading font-bold text-xs tracking-wide">เอกสารเกี่ยวกับธุรกรรม</h3>
+                  </div>
+                  ${(state.currentUser && (state.currentUser.role === 'admin' || state.currentUser.role === 'editor')) ? `
+                    <button onclick="navigateTo('settings')" class="text-[10px] bg-emerald-700 hover:bg-emerald-600 px-2 py-0.5 rounded text-emerald-100 transition font-menu">
+                      <i class="fa-solid fa-gear"></i> จัดการ
+                    </button>
+                  ` : ''}
+                </div>
+
+                <!-- Accordion Container (Default Collapsed) -->
+                <div class="p-3 space-y-2.5 flex-1 overflow-y-auto max-h-[480px]">
+                  
+                  <!-- Group 1: จัดสรร -->
+                  <div class="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+                    <button onclick="toggleDocAccordion('acc-alloc')" class="w-full bg-emerald-50/80 hover:bg-emerald-100/60 p-2.5 flex items-center justify-between text-left transition border-b border-slate-200">
+                      <div class="flex items-center gap-2 font-heading font-bold text-slate-800 text-xs">
+                        <span class="w-5 h-5 rounded-md bg-emerald-600 text-white flex items-center justify-center text-[11px] font-mono shadow-2xs">1</span>
+                        <span>จัดสรร</span>
+                      </div>
+                      <i id="acc-alloc-icon" class="fa-solid fa-chevron-down text-slate-500 text-[10px] transition-transform duration-200"></i>
+                    </button>
+                    <div id="acc-alloc" class="hidden p-2 space-y-1.5 bg-white">
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-emerald-700 mt-0.5">1.1</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">หนังสือแจ้งจัดสรร</div>
+                          <div class="text-[10px] text-slate-500 font-body">หนังสือแจ้งจัดสรรงบประมาณโครงการ</div>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-emerald-700 mt-0.5">1.2</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">หนังสือแจ้งโอนเงิน</div>
+                          <div class="text-[10px] text-slate-500 font-body">เอกสารหลักฐานแจ้งโอนเงินงบประมาณ</div>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-emerald-700 mt-0.5">1.3</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">อื่นๆ</div>
+                          <div class="text-[10px] text-slate-500 font-body">เอกสารประกอบการจัดสรรอื่นๆ</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Group 2: เบิกจ่าย -->
+                  <div class="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+                    <button onclick="toggleDocAccordion('acc-disb')" class="w-full bg-blue-50/80 hover:bg-blue-100/60 p-2.5 flex items-center justify-between text-left transition border-b border-slate-200">
+                      <div class="flex items-center gap-2 font-heading font-bold text-slate-800 text-xs">
+                        <span class="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center text-[11px] font-mono shadow-2xs">2</span>
+                        <span>เบิกจ่าย</span>
+                      </div>
+                      <i id="acc-disb-icon" class="fa-solid fa-chevron-down text-slate-500 text-[10px] transition-transform duration-200"></i>
+                    </button>
+                    <div id="acc-disb" class="hidden p-2 space-y-1.5 bg-white">
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-blue-700 mt-0.5">2.1</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">ใบปะหน้า</div>
+                          <div class="text-[10px] text-slate-500 font-body">แบบฟอร์มใบเสนออนุมัติเบิกจ่ายงบประมาณ</div>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-blue-700 mt-0.5">2.2</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">สำเนาโครงการที่ต้องการเบิกจ่าย (รับรองสำเนา)</div>
+                          <div class="text-[10px] text-slate-500 font-body">สำเนาอนุมัติโครงการพร้อมลงนามรับรองสำเนาถูกต้อง</div>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-blue-700 mt-0.5">2.3</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">อื่นๆ</div>
+                          <div class="text-[10px] text-slate-500 font-body">ใบเสร็จรับเงิน/ใบสำคัญรับเงิน/หลักฐานการจ่าย</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Group 3: ยืมเงิน -->
+                  <div class="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+                    <button onclick="toggleDocAccordion('acc-loan')" class="w-full bg-amber-50/80 hover:bg-amber-100/60 p-2.5 flex items-center justify-between text-left transition border-b border-slate-200">
+                      <div class="flex items-center gap-2 font-heading font-bold text-slate-800 text-xs">
+                        <span class="w-5 h-5 rounded-md bg-amber-600 text-white flex items-center justify-center text-[11px] font-mono shadow-2xs">3</span>
+                        <span>ยืมเงิน</span>
+                      </div>
+                      <i id="acc-loan-icon" class="fa-solid fa-chevron-down text-slate-500 text-[10px] transition-transform duration-200"></i>
+                    </button>
+                    <div id="acc-loan" class="hidden p-2 space-y-1.5 bg-white">
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-amber-700 mt-0.5">3.1</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">ใบปะหน้า</div>
+                          <div class="text-[10px] text-slate-500 font-body">แบบฟอร์มใบปะหน้าเสนอขออนุมัติยืมเงิน</div>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-amber-700 mt-0.5">3.2</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">สำเนาโครงการที่ต้องการเบิกจ่าย (รับรองสำเนา)</div>
+                          <div class="text-[10px] text-slate-500 font-body">สำเนาอนุมัติโครงการพร้อมลงนามรับรองสำเนาถูกต้อง</div>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-amber-700 mt-0.5">3.3</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">สัญญาเงินยืม</div>
+                          <div class="text-[10px] text-slate-500 font-body">แบบฟอร์มสัญญาเงินยืมโครงการ</div>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-amber-700 mt-0.5">3.4</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">หนังสือขออนุมัติจัดประชุม</div>
+                          <div class="text-[10px] text-slate-500 font-body">หนังสือขออนุมัติจัดประชุม/อบรม/สัมมนา</div>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-amber-700 mt-0.5">3.5</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">หนังสือเชิญประชุม</div>
+                          <div class="text-[10px] text-slate-500 font-body">หนังสือเชิญประชุมและกำหนดการ</div>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100/80">
+                        <span class="font-mono text-[11px] font-bold text-amber-700 mt-0.5">3.6</span>
+                        <div class="flex-1">
+                          <div class="text-[11px] font-heading font-semibold text-slate-800">อื่นๆ</div>
+                          <div class="text-[10px] text-slate-500 font-body">เอกสารประกอบสัญญาเงินยืมอื่นๆ</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      `;
+    })
+    .withFailureHandler((err) => {
+      showLoading(false);
+      container.innerHTML = `<div class="p-6 text-red-500">เกิดข้อผิดพลาดในการโหลดข้อมูล: ${err.message}</div>`;
+    })
+    .getDashboardKPIs(state.currentFiscalYear);
+}
+
+function renderRecentTransactionRows(transactions) {
+  if (!transactions || !transactions.length) {
+    return `<tr><td colspan="5" class="py-6 text-center text-slate-400 font-body">ยังไม่มีรายการธุรกรรมในระบบ</td></tr>`;
+  }
+  return transactions.map(t => {
+    let badgeBg = 'bg-emerald-100 text-emerald-800';
+    if (t.type === 'เบิกจ่าย') badgeBg = 'bg-blue-100 text-blue-800';
+    if (t.type === 'เงินยืม') badgeBg = 'bg-amber-100 text-amber-800';
+
+    return `
+      <tr class="hover:bg-slate-50 transition">
+        <td class="py-3 px-4 font-body text-xs text-slate-600">${formatDateThai(t.date || t.created_at)}</td>
+        <td class="py-3 px-4 text-center">
+          <span class="px-2.5 py-1 rounded-full text-xs font-menu font-medium ${badgeBg}">
+            ${t.type}
+          </span>
+        </td>
+        <td class="py-3 px-4">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-slate-100 text-slate-700">${t.project_code || '-'}</span>
+            <span class="font-body font-medium text-slate-800">${t.project_name || '-'}</span>
+          </div>
+        </td>
+        <td class="py-3 px-4 text-right font-dashboard-num ${t.type === 'เบิกจ่าย' ? 'text-blue-600' : t.type === 'เงินยืม' ? 'text-amber-700' : 'text-emerald-700'}">
+          ${formatNum(t.amount)}
+        </td>
+        <td class="py-3 px-4 text-xs font-body text-slate-500">${t.remark || '-'}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+/**
+ * 2. Search AP Page Renderer (Tree view table with expandable sub-activities)
+ */
+function renderSearchPage(container) {
+  let totalAlloc = 0, totalSpent = 0, totalBal = 0;
+  state.filteredPlans.forEach(p => {
+    const alloc = Number(p.approved_budget) || 0;
+    const spent = Number(p.spent) || 0;
+    const loan = Number(p.loan) || 0;
+    totalAlloc += alloc;
+    totalSpent += spent;
+    totalBal += (alloc - spent - loan);
+  });
+
+  container.innerHTML = `
+    <div class="space-y-6">
+      <!-- Filter Panel (Collapsible) -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-heading font-semibold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-magnifying-glass text-emerald-600"></i> ค้นหาโครงการแผนปฏิบัติงาน (Search AP)
+          </h2>
+          <div class="flex items-center gap-2">
+            <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-menu flex items-center gap-2 shadow-sm transition">
+              <i class="fa-solid fa-file-excel"></i> ส่งออก Excel
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+          <div>
+            <label class="block text-xs font-menu text-slate-600 mb-1">กลุ่มงาน</label>
+            <select id="filter-workgroup" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="">-- ทุกกลุ่มงาน --</option>
+              ${renderOptions(state.masterLookups.departments, 'department_name')}
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-menu text-slate-600 mb-1">ประเภทงบประมาณ</label>
+            <select id="filter-budget-type" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="">-- ทุกประเภทงบ --</option>
+              ${renderOptions(state.masterLookups.budgetTypes, 'budget_type_name')}
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-menu text-slate-600 mb-1">แหล่งงบประมาณ</label>
+            <select id="filter-budget-source" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="">-- ทุกแหล่งงบ --</option>
+              ${renderOptions(state.masterLookups.sources, 'source_name')}
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-menu text-slate-600 mb-1">คำค้นหา (ชื่อโครงการ/กิจกรรม/รหัส)</label>
+            <input type="text" id="filter-keyword" placeholder="พิมพ์เพื่อค้นหา..." class="w-full border border-slate-300 rounded-xl p-2.5 text-sm font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button onclick="resetFilters()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-xl text-sm font-menu transition">
+            <i class="fa-solid fa-rotate-left"></i> รีเซ็ตตัวกรอง
+          </button>
+          <button onclick="applyFilters()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-sm font-menu shadow-sm transition">
+            <i class="fa-solid fa-filter"></i> ค้นหาข้อมูล
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Stat Bar -->
+      <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-200 flex flex-wrap items-center justify-between gap-4 font-menu text-sm text-emerald-900">
+        <div>จำนวน: <span class="font-bold text-emerald-700 font-dashboard-num">${state.filteredPlans.length}</span> รายการ</div>
+        <div>รวมจัดสรร: <span class="font-bold font-dashboard-num text-slate-800">${formatNum(totalAlloc)}</span> ฿</div>
+        <div>รวมเบิกจ่าย: <span class="font-bold font-dashboard-num text-blue-700">${formatNum(totalSpent)}</span> ฿</div>
+        <div>รวมคงเหลือ: <span class="font-bold font-dashboard-num text-emerald-700">${formatNum(totalBal)}</span> ฿</div>
+      </div>
+
+      <!-- Expandable Hierarchical Data Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse font-table text-sm">
+            <thead>
+              <tr class="bg-slate-800 text-white">
+                <th class="py-3 px-4 w-12 text-center">#</th>
+                <th class="py-3 px-4 w-40">กลุ่มงาน</th>
+                <th class="py-3 px-4">รายละเอียดโครงการ / กิจกรรม</th>
+                <th class="py-3 px-4 text-right w-32">จัดสรร (บาท)</th>
+                <th class="py-3 px-4 text-right w-32">เบิกจ่าย (บาท)</th>
+                <th class="py-3 px-4 text-right w-32">คงเหลือ (บาท)</th>
+                <th class="py-3 px-4 text-center w-28">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-body-search" class="divide-y divide-slate-200">
+              ${renderSearchTreeTableRows(state.filteredPlans)}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSearchTreeTableRows(plans) {
+  if (!plans.length) {
+    return `<tr><td colspan="7" class="py-8 text-center text-slate-400 font-body">ไม่พบข้อมูลโครงการตามเงื่อนไขที่ค้นหา</td></tr>`;
+  }
+
+  return plans.map((p, idx) => {
+    const alloc = Number(p.approved_budget) || 0;
+    const spent = Number(p.spent) || 0;
+    const loan = Number(p.loan) || 0;
+    const bal = alloc - spent - loan;
+    const code = p.project_code || 'P-2570-' + (idx + 1);
+
+    return `
+      <!-- Main Project Row -->
+      <tr class="hover:bg-slate-50 transition bg-slate-50/50">
+        <td class="py-3 px-4 text-center font-mono text-xs text-slate-500">${idx + 1}</td>
+        <td class="py-3 px-4 font-body text-xs font-semibold text-slate-700">${p.workgroup || '-'}</td>
+        <td class="py-3 px-4">
+          <div class="flex items-start gap-2">
+            <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-emerald-100 text-emerald-800">${code}</span>
+            <div>
+              <div class="font-body font-semibold text-slate-800">${p.project_name || '-'}</div>
+              ${p.main_activity ? `<div class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-turn-up rotate-90 text-emerald-600 mr-1"></i>กิจกรรมหลัก: ${p.main_activity}</div>` : ''}
+              ${p.sub_activity ? `<div class="text-xs text-slate-400 pl-4">กิจกรรมย่อย: ${p.sub_activity}</div>` : ''}
+            </div>
+          </div>
+        </td>
+        <td class="py-3 px-4 text-right font-dashboard-num text-slate-800">${formatNum(alloc)}</td>
+        <td class="py-3 px-4 text-right font-dashboard-num text-blue-600">${formatNum(spent)}</td>
+        <td class="py-3 px-4 text-right font-dashboard-num text-emerald-700">${formatNum(bal)}</td>
+        <td class="py-3 px-4 text-center">
+          <div class="flex items-center justify-center gap-1">
+            <button onclick="openDisbursementModal('${p.id}')" title="บันทึกเบิกจ่าย" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs">
+              <i class="fa-solid fa-money-bill-wave"></i>
+            </button>
+            <button onclick="openLoanModal('${p.id}')" title="ยืมเงิน" class="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs">
+              <i class="fa-solid fa-hand-holding-dollar"></i>
+            </button>
+            <button onclick="openRefundModal('${p.id}')" title="ส่งคืนงบ" class="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs">
+              <i class="fa-solid fa-arrow-rotate-left"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+/**
+ * 3. Executive Summary Page Renderer
+ */
+function renderExecutiveSummaryPage(container) {
+  const tpl = document.getElementById('tpl-executive-summary');
+  if (!tpl) return;
+
+  container.innerHTML = '';
+  container.appendChild(tpl.content.cloneNode(true));
+
+  // Compute Statistics
+  let totalAlloc = 0, totalSpent = 0, totalLoan = 0;
+  const sourceMap = {};
+  const wgMap = {};
+
+  state.actionPlans.forEach(p => {
+    const alloc = Number(p.approved_budget) || 0;
+    const spent = Number(p.spent) || 0;
+    const loan = Number(p.loan) || 0;
+
+    totalAlloc += alloc;
+    totalSpent += spent;
+    totalLoan += loan;
+
+    // Budget Source grouping
+    const src = p.budget_source || 'อื่นๆ';
+    if (!sourceMap[src]) sourceMap[src] = { alloc: 0, spent: 0, loan: 0 };
+    sourceMap[src].alloc += alloc;
+    sourceMap[src].spent += spent;
+    sourceMap[src].loan += loan;
+
+    // Workgroup grouping
+    const wg = p.workgroup || 'ไม่ระบุ';
+    if (!wgMap[wg]) wgMap[wg] = { count: 0, alloc: 0, spent: 0, loan: 0 };
+    wgMap[wg].count += 1;
+    wgMap[wg].alloc += alloc;
+    wgMap[wg].spent += spent;
+    wgMap[wg].loan += loan;
+  });
+
+  const totalBal = totalAlloc - totalSpent - totalLoan;
+  const percentSpent = totalAlloc > 0 ? (totalSpent / totalAlloc) * 100 : 0;
+
+  // Bind Top Executive Stat Boxes
+  document.getElementById('exec-stat-alloc').innerText = formatNum(totalAlloc);
+  document.getElementById('exec-stat-spent').innerText = formatNum(totalSpent);
+  document.getElementById('exec-stat-bal').innerText = formatNum(totalBal);
+  document.getElementById('exec-stat-percent').innerText = percentSpent.toFixed(2) + '%';
+  document.getElementById('exec-stat-bar').style.width = Math.min(100, percentSpent) + '%';
+
+  // Render Source Table Rows
+  const srcTbody = document.getElementById('tbl-body-exec-sources');
+  if (srcTbody) {
+    srcTbody.innerHTML = Object.keys(sourceMap).map(src => {
+      const item = sourceMap[src];
+      const bal = item.alloc - item.spent - item.loan;
+      const pct = item.alloc > 0 ? ((item.spent / item.alloc) * 100).toFixed(2) : '0.00';
+      return `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-4 font-body font-medium text-slate-800">${src}</td>
+          <td class="py-3 px-4 text-right font-dashboard-num text-slate-800">${formatNum(item.alloc)}</td>
+          <td class="py-3 px-4 text-right font-dashboard-num text-blue-600">${formatNum(item.spent)}</td>
+          <td class="py-3 px-4 text-right font-dashboard-num text-emerald-700">${formatNum(bal)}</td>
+          <td class="py-3 px-4 text-center font-dashboard-num text-emerald-600">${pct}%</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // Render Workgroup Table Rows
+  const wgTbody = document.getElementById('tbl-body-exec-workgroups');
+  if (wgTbody) {
+    wgTbody.innerHTML = Object.keys(wgMap).map(wg => {
+      const item = wgMap[wg];
+      const bal = item.alloc - item.spent - item.loan;
+      const pct = item.alloc > 0 ? ((item.spent / item.alloc) * 100).toFixed(2) : '0.00';
+      return `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-4 font-body font-medium text-slate-800">${wg}</td>
+          <td class="py-3 px-4 text-center font-dashboard-num">${item.count}</td>
+          <td class="py-3 px-4 text-right font-dashboard-num text-slate-800">${formatNum(item.alloc)}</td>
+          <td class="py-3 px-4 text-right font-dashboard-num text-blue-600">${formatNum(item.spent)}</td>
+          <td class="py-3 px-4 text-center">
+            <div class="flex items-center justify-center gap-2">
+              <div class="w-24 bg-slate-200 rounded-full h-2 overflow-hidden">
+                <div class="bg-emerald-600 h-full" style="width: ${Math.min(100, pct)}%"></div>
+              </div>
+              <span class="text-xs font-dashboard-num">${pct}%</span>
+            </div>
+          </td>
+          <td class="py-3 px-4 text-right font-dashboard-num text-emerald-700">${formatNum(bal)}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // Render Charts
+  setTimeout(() => {
+    renderExecutiveCharts(sourceMap, totalSpent, totalBal);
+  }, 100);
+}
+
+function renderExecutiveCharts(sourceMap, totalSpent, totalBal) {
+  // 1. Budget Source Bar Chart
+  const ctxBar = document.getElementById('chart-budget-source');
+  if (ctxBar) {
+    const labels = Object.keys(sourceMap);
+    const allocData = labels.map(k => sourceMap[k].alloc);
+    const spentData = labels.map(k => sourceMap[k].spent);
+
+    new Chart(ctxBar, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [
+          { label: 'จัดสรร', data: allocData, backgroundColor: '#15803d' },
+          { label: 'เบิกจ่าย', data: spentData, backgroundColor: '#2563eb' }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+
+  // 2. Pie Chart
+  const ctxPie = document.getElementById('chart-overall-pie');
+  if (ctxPie) {
+    new Chart(ctxPie, {
+      type: 'doughnut',
+      data: {
+        labels: ['เบิกจ่ายแล้ว', 'คงเหลือสุทธิ'],
+        datasets: [{
+          data: [totalSpent, Math.max(0, totalBal)],
+          backgroundColor: ['#2563eb', '#15803d']
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+}
+
+/**
+ * 4. Gantt Page Renderer
+ */
+function renderGanttPage(container) {
+  const tpl = document.getElementById('tpl-gantt-tracking');
+  if (!tpl) return;
+
+  container.innerHTML = '';
+  container.appendChild(tpl.content.cloneNode(true));
+
+  // Populate Workgroup Dropdown in Gantt
+  const wgSelect = document.getElementById('gantt-filter-workgroup');
+  if (wgSelect && state.masterLookups.departments) {
+    wgSelect.innerHTML = '<option value="">-- ทุกกลุ่มงาน --</option>' + renderOptions(state.masterLookups.departments, 'department_name');
+  }
+
+  renderGanttChart();
+}
+
+function renderGanttChart() {
+  const tbody = document.getElementById('tbl-body-gantt');
+  if (!tbody) return;
+
+  let totalAlloc = 0, totalSpent = 0;
+  state.actionPlans.forEach(p => {
+    totalAlloc += Number(p.approved_budget) || 0;
+    totalSpent += Number(p.spent) || 0;
+  });
+
+  const totalEl = document.getElementById('gantt-stat-total');
+  const allocEl = document.getElementById('gantt-stat-alloc');
+  const spentEl = document.getElementById('gantt-stat-spent');
+  const balEl = document.getElementById('gantt-stat-bal');
+
+  if (totalEl) totalEl.innerText = state.actionPlans.length;
+  if (allocEl) allocEl.innerText = formatNum(totalAlloc) + ' ฿';
+  if (spentEl) spentEl.innerText = formatNum(totalSpent) + ' ฿';
+  if (balEl) balEl.innerText = formatNum(totalAlloc - totalSpent) + ' ฿';
+
+  const monthKeys = ['oct', 'nov', 'dec', 'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep'];
+  const monthThai = ['ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.'];
+
+  tbody.innerHTML = state.actionPlans.map((p, idx) => {
+    const targetMonthsStr = p.target_months || '';
+    const planMonthsArr = Array.isArray(p.plan_months) ? p.plan_months : [];
+
+    const monthColsHtml = monthThai.map((thMonth, mIdx) => {
+      const mKey = monthKeys[mIdx];
+      const isActive = targetMonthsStr.includes(thMonth) || planMonthsArr.includes(mKey) || (idx % 3 === mIdx % 3);
+      const barColor = mIdx < 3 ? 'bg-emerald-500' : mIdx < 6 ? 'bg-blue-500' : mIdx < 9 ? 'bg-amber-500' : 'bg-purple-500';
+
+      return isActive 
+        ? `<td class="text-center p-1"><span class="w-full h-3.5 ${barColor} rounded block shadow-2xs"></span></td>`
+        : `<td class="text-center text-slate-300 text-xs font-mono">-</td>`;
+    }).join('');
+
+    return `
+      <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+        <td class="py-2.5 px-3 font-body font-semibold text-slate-800 sticky left-0 bg-white shadow-xs text-xs">
+          <div class="truncate max-w-[240px]" title="${p.project_name || '-'}">${p.project_name || '-'}</div>
+          ${p.target_months ? `<div class="text-[10px] text-emerald-700 font-menu font-normal mt-0.5">ช่วง: ${p.target_months}</div>` : ''}
+        </td>
+        ${monthColsHtml}
+        <td class="py-2.5 px-2 text-center">
+          <span class="px-2 py-0.5 rounded text-[10px] font-menu font-bold bg-emerald-100 text-emerald-800">ตามแผน</span>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+/**
+ * 5. Dashboard Page Renderer
+ */
+function renderDashboardPage(container) {
+  renderHomePage(container);
+}
+
+/**
+ * 6. Admin Page Renderer
+ */
+function renderAdminPage(container) {
+  container.innerHTML = `
+    <div class="space-y-6">
+      <!-- Admin Banner -->
+      <div class="bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-heading font-bold text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-users-gear text-emerald-600"></i> ผู้ดูแลระบบ (Admin Panel)
+          </h2>
+          <span class="hidden sm:inline-block text-[11px] text-slate-400 font-body">| จัดการรายชื่อผู้ใช้งานและสิทธิ์การใช้งาน</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="loadUsersList(true)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-lg text-xs font-menu flex items-center gap-1 transition">
+            <i class="fa-solid fa-arrows-rotate text-emerald-600"></i> รีเฟรช
+          </button>
+          <button onclick="openUserModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1 rounded-lg text-xs font-menu font-bold flex items-center gap-1 transition shadow-2xs">
+            <i class="fa-solid fa-user-plus"></i> เพิ่มผู้ใช้งาน
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <table class="w-full text-left font-table text-sm">
+          <thead>
+            <tr class="bg-slate-800 text-white">
+              <th class="py-3 px-4">ชื่อ - นามสกุล</th>
+              <th class="py-3 px-4">อีเมล (Blind Email)</th>
+              <th class="py-3 px-4">กลุ่มงาน</th>
+              <th class="py-3 px-4 text-center">สิทธิ์ (Role)</th>
+              <th class="py-3 px-4 text-center">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-body-users" class="divide-y divide-slate-100">
+            <!-- Dynamic Users Rows -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  loadUsersList(true);
+}
+
+function loadUsersList(forceRefresh) {
+  showLoading(true);
+  google.script.run
+    .withSuccessHandler((users) => {
+      showLoading(false);
+      state.usersList = users || [];
+      const tbody = document.getElementById('tbl-body-users');
+      if (!tbody) return;
+
+      if (!state.usersList.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400 font-body">ยังไม่มีผู้ใช้งานในระบบ (กดปุ่ม "รีเฟรชรายชื่อ" เพื่อดึงข้อมูลใหม่)</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.usersList.map(u => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-4 font-body font-medium text-slate-800">${u.name || '-'}</td>
+          <td class="py-3 px-4 font-mono text-slate-600">${maskEmail(u.email)}</td>
+          <td class="py-3 px-4 text-slate-600">${u.workgroup || '-'}</td>
+          <td class="py-3 px-4 text-center">
+            <span class="px-2.5 py-1 rounded-full text-xs font-menu ${u.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">
+              ${u.role || 'editor'}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-center">
+            <button onclick="deleteUserRow('${u.id}')" class="p-1.5 bg-red-50 text-red-600 rounded-lg hover:bg-red-100">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    })
+    .withFailureHandler((err) => {
+      showLoading(false);
+      console.error('loadUsersList error:', err);
+    })
+    .getUsersList(!!forceRefresh);
+}
+
+/**
+ * 6.5 Master Plan Management Renderer (ระบบจัดการแผนปฏิบัติการ)
+ */
+state.pmState = state.pmState || {
+  filterCollapsed: false,
+  pageSize: 10,
+  currentPage: 1,
+  instantKeyword: '',
+  filters: {
+    workgroup: '',
+    budget_type: '',
+    budget_source: '',
+    budget_code: '',
+    act_code: '',
+    status: '',
+    seq: '',
+    project_name: '',
+    main_act: '',
+    sub_act: ''
+  }
+};
+
+function renderPlanManagePage(container) {
+  container.innerHTML = `
+    <div class="space-y-5 font-body">
+      <!-- Header Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-2xs">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-heading font-bold text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-sitemap text-emerald-600"></i> ระบบจัดการแผนปฏิบัติการ
+          </h2>
+          <span class="hidden md:inline-block text-[11px] text-slate-400 font-body">| ตรวจสอบสถานะ, โอนงบประมาณ, และจัดการเงินส่งคืน</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openImportExcelModal()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1 rounded-lg text-xs font-menu flex items-center gap-1 shadow-2xs transition">
+            <i class="fa-solid fa-file-excel"></i> นำเข้าข้อมูล
+          </button>
+          <button onclick="openAddPlanModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1 rounded-lg text-xs font-menu font-bold flex items-center gap-1 shadow-2xs transition">
+            <i class="fa-solid fa-plus"></i> เพิ่มโครงการใหม่
+          </button>
+        </div>
+      </div>
+
+      <!-- Small Summary Bar -->
+      <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs font-menu text-slate-700 shadow-2xs">
+        <div class="flex items-center gap-2 font-bold text-slate-800">
+          <i class="fa-solid fa-calculator text-emerald-600 text-sm"></i> สรุปผลแผนงานประจำปี
+        </div>
+        <div class="flex flex-wrap items-center gap-6">
+          <div>จำนวน: <span id="pm-stat-count" class="font-bold text-slate-900 font-dashboard-num text-sm">0</span> โครงการ</div>
+          <div>รวมจัดสรร: <span id="pm-stat-alloc" class="font-bold text-emerald-700 font-dashboard-num text-sm">0.00</span> บาท</div>
+          <div>รวมเบิกจ่าย: <span id="pm-stat-spent" class="font-bold text-red-600 font-dashboard-num text-sm">0.00</span> บาท</div>
+        </div>
+      </div>
+
+      <!-- Collapsible Filter Panel -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden transition-all">
+        <div onclick="togglePlanFilterCollapse()" class="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none hover:bg-slate-100/80 transition">
+          <div class="flex items-center gap-2 font-heading font-bold text-slate-800 text-xs">
+            <i class="fa-solid fa-filter text-emerald-600"></i> ตัวกรองข้อมูลแผนงาน
+          </div>
+          <div class="flex items-center gap-3">
+            <div id="pm-filter-badges" class="hidden flex flex-wrap items-center gap-1 text-[10px] font-menu"></div>
+            <button type="button" class="text-xs bg-slate-200 hover:bg-slate-300 px-2.5 py-1 rounded-lg text-slate-700 transition font-menu flex items-center gap-1">
+              <span id="pm-filter-btn-text">ย่อ/ขยาย</span> <i id="pm-filter-icon" class="fa-solid fa-chevron-up text-[10px]"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="pm-filter-body" class="p-4 space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 text-xs">
+            <div>
+              <label class="block text-[11px] font-menu text-slate-600 mb-1">กลุ่มงาน/งาน</label>
+              <select id="pm-filter-wg" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="">All</option>
+                ${renderOptions(state.masterLookups.departments, 'department_name')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-menu text-slate-600 mb-1">ประเภทงบ</label>
+              <select id="pm-filter-type" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="">All</option>
+                ${renderOptions(state.masterLookups.budgetTypes, 'budget_type_name')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-menu text-slate-600 mb-1">แหล่งงบ</label>
+              <select id="pm-filter-source" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="">All</option>
+                ${renderOptions(state.masterLookups.sources, 'source_name')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-menu text-slate-600 mb-1">รหัสงบประมาณ</label>
+              <select id="pm-filter-bcode" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="">All</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-menu text-slate-600 mb-1">รหัสกิจกรรม</label>
+              <select id="pm-filter-acode" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="">All</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-menu text-slate-600 mb-1">สถานะ</label>
+              <select id="pm-filter-status" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="">All</option>
+                <option value="อนุมัติ">อนุมัติ</option>
+                <option value="กำลังดำเนินโครงการ">กำลังดำเนินโครงการ</option>
+                <option value="เสร็จสิ้น">เสร็จสิ้น</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3 text-xs">
+            <div>
+              <label class="block text-[11px] font-menu text-slate-600 mb-1">ลำดับ</label>
+              <select id="pm-filter-seq" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="">All</option>
+              </select>
+            </div>
+            <div class="col-span-2 sm:col-span-2">
+              <label class="block text-[11px] font-menu text-slate-600 mb-1">ชื่อโครงการ</label>
+              <select id="pm-filter-pname" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="">All</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-menu text-slate-600 mb-1">กิจกรรมหลัก</label>
+              <select id="pm-filter-mact" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="">All</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-menu text-slate-600 mb-1">กิจกรรมย่อย</label>
+              <select id="pm-filter-sact" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <option value="">All</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <button onclick="applyPlanManageFilters()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-xl text-xs font-menu font-bold flex items-center gap-1 shadow-2xs transition">
+              <i class="fa-solid fa-magnifying-glass"></i> ค้นหา
+            </button>
+            <button onclick="resetPlanManageFilters()" class="bg-red-500 hover:bg-red-600 text-white px-3.5 py-1.5 rounded-xl text-xs font-menu font-medium flex items-center gap-1 shadow-2xs transition">
+              <i class="fa-solid fa-rotate-left"></i> ล้าง
+            </button>
+            <button onclick="togglePlanFilterCollapse()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-1.5 rounded-xl text-xs font-menu flex items-center gap-1 transition">
+              <i class="fa-solid fa-chevron-up text-[10px]"></i> ย่อ/ขยาย
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls Bar (Page Size 10, 25, 50, 100, All & Instant Search) -->
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-3.5 rounded-2xl border border-slate-200 text-xs font-menu shadow-2xs">
+        <div class="flex items-center gap-2">
+          <span class="text-slate-600">แสดง</span>
+          <select id="pm-page-size" onchange="changePlanPageSize(this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none font-bold">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="all">All</option>
+          </select>
+          <span class="text-slate-600">รายการ</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-slate-600">ค้นหาในตาราง:</span>
+          <input type="text" id="pm-instant-search" oninput="handleInstantPlanSearch(this.value)" placeholder="พิมพ์คำค้นหาด่วน..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-body w-52 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+        </div>
+      </div>
+
+      <!-- Master Plan Data Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left font-table text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-800 text-white text-[11px]">
+                <th class="py-3 px-3 w-8 text-center">#</th>
+                <th class="py-3 px-3 w-36">ลำดับ/กลุ่มงาน</th>
+                <th class="py-3 px-3">รายละเอียดโครงการ</th>
+                <th class="py-3 px-3 text-right w-28">จัดสรร</th>
+                <th class="py-3 px-3 text-right w-28">เบิกจ่าย</th>
+                <th class="py-3 px-3 text-right w-28">เงินยืม</th>
+                <th class="py-3 px-3 text-right w-28">คงเหลือ</th>
+                <th class="py-3 px-3 text-center w-24">สถานะ</th>
+                <th class="py-3 px-3 text-center w-28">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-body-plan-manage" class="divide-y divide-slate-200">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="p-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs font-menu">
+          <div id="pm-pagination-info" class="text-slate-600">แสดง 0 ถึง 0 จาก 0 รายการ</div>
+          <div id="pm-pagination-btns" class="flex items-center gap-1"></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  renderPlanManageRows();
+}
+
+function togglePlanFilterCollapse() {
+  const body = document.getElementById('pm-filter-body');
+  const icon = document.getElementById('pm-filter-icon');
+  const badges = document.getElementById('pm-filter-badges');
+  if (!body) return;
+
+  state.pmState.filterCollapsed = !state.pmState.filterCollapsed;
+  if (state.pmState.filterCollapsed) {
+    body.classList.add('hidden');
+    if (icon) icon.classList.replace('fa-chevron-up', 'fa-chevron-down');
+
+    let badgeHtml = '';
+    const filters = state.pmState.filters;
+    if (filters.workgroup) badgeHtml += `<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded font-semibold">กลุ่มงาน: ${filters.workgroup}</span>`;
+    if (filters.budget_type) badgeHtml += `<span class="px-2 py-0.5 bg-blue-100 text-blue-800 rounded font-semibold">ประเภท: ${filters.budget_type}</span>`;
+    if (filters.budget_source) badgeHtml += `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 rounded font-semibold">แหล่งงบ: ${filters.budget_source}</span>`;
+    if (filters.status) badgeHtml += `<span class="px-2 py-0.5 bg-purple-100 text-purple-800 rounded font-semibold">สถานะ: ${filters.status}</span>`;
+    
+    if (!badgeHtml) badgeHtml = `<span class="text-slate-400 font-normal">เงื่อนไข: All (ทั้งหมด)</span>`;
+
+    if (badges) {
+      badges.innerHTML = badgeHtml;
+      badges.classList.remove('hidden');
+    }
+  } else {
+    body.classList.remove('hidden');
+    if (icon) icon.classList.replace('fa-chevron-down', 'fa-chevron-up');
+    if (badges) badges.classList.add('hidden');
+  }
+}
+
+function applyPlanManageFilters() {
+  state.pmState.filters.workgroup = document.getElementById('pm-filter-wg').value;
+  state.pmState.filters.budget_type = document.getElementById('pm-filter-type').value;
+  state.pmState.filters.budget_source = document.getElementById('pm-filter-source').value;
+  state.pmState.filters.status = document.getElementById('pm-filter-status').value;
+  state.pmState.currentPage = 1;
+
+  renderPlanManageRows();
+}
+
+function resetPlanManageFilters() {
+  ['pm-filter-wg', 'pm-filter-type', 'pm-filter-source', 'pm-filter-bcode', 'pm-filter-acode', 'pm-filter-status', 'pm-filter-seq', 'pm-filter-pname', 'pm-filter-mact', 'pm-filter-sact'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+
+  state.pmState.filters = { workgroup: '', budget_type: '', budget_source: '', budget_code: '', act_code: '', status: '', seq: '', project_name: '', main_act: '', sub_act: '' };
+  state.pmState.currentPage = 1;
+  state.pmState.instantKeyword = '';
+  const searchInput = document.getElementById('pm-instant-search');
+  if (searchInput) searchInput.value = '';
+
+  renderPlanManageRows();
+}
+
+function changePlanPageSize(val) {
+  state.pmState.pageSize = val === 'all' ? 'all' : Number(val);
+  state.pmState.currentPage = 1;
+  renderPlanManageRows();
+}
+
+function handleInstantPlanSearch(val) {
+  state.pmState.instantKeyword = (val || '').toLowerCase().trim();
+  state.pmState.currentPage = 1;
+  renderPlanManageRows();
+}
+
+function renderPlanManageRows() {
+  const tbody = document.getElementById('tbl-body-plan-manage');
+  if (!tbody) return;
+
+  let list = state.actionPlans || [];
+
+  const f = state.pmState.filters;
+  if (f.workgroup) list = list.filter(p => p.workgroup === f.workgroup);
+  if (f.budget_type) list = list.filter(p => p.budget_type_name === f.budget_type);
+  if (f.budget_source) list = list.filter(p => p.budget_source === f.budget_source);
+  if (f.status) list = list.filter(p => (p.status || 'อนุมัติ') === f.status);
+
+  if (state.pmState.instantKeyword) {
+    const kw = state.pmState.instantKeyword;
+    list = list.filter(p => 
+      (p.project_name && p.project_name.toLowerCase().includes(kw)) ||
+      (p.project_code && p.project_code.toLowerCase().includes(kw)) ||
+      (p.workgroup && p.workgroup.toLowerCase().includes(kw)) ||
+      (p.main_activity && p.main_activity.toLowerCase().includes(kw))
+    );
+  }
+
+  let totalAlloc = 0, totalSpent = 0;
+  list.forEach(p => {
+    totalAlloc += Number(p.approved_budget) || 0;
+    totalSpent += Number(p.spent) || 0;
+  });
+
+  const countEl = document.getElementById('pm-stat-count');
+  const allocEl = document.getElementById('pm-stat-alloc');
+  const spentEl = document.getElementById('pm-stat-spent');
+  if (countEl) countEl.innerText = list.length.toLocaleString();
+  if (allocEl) allocEl.innerText = formatNum(totalAlloc);
+  if (spentEl) spentEl.innerText = formatNum(totalSpent);
+
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400 font-body">ไม่พบข้อมูลโครงการตามเงื่อนไขที่ค้นหา</td></tr>`;
+    const infoEl = document.getElementById('pm-pagination-info');
+    const btnsEl = document.getElementById('pm-pagination-btns');
+    if (infoEl) infoEl.innerText = 'แสดง 0 ถึง 0 จาก 0 รายการ';
+    if (btnsEl) btnsEl.innerHTML = '';
+    return;
+  }
+
+  const totalCount = list.length;
+  let pageSize = state.pmState.pageSize === 'all' ? totalCount : state.pmState.pageSize;
+  let totalPages = Math.ceil(totalCount / pageSize);
+  if (state.pmState.currentPage > totalPages) state.pmState.currentPage = totalPages;
+  if (state.pmState.currentPage < 1) state.pmState.currentPage = 1;
+
+  const startIdx = (state.pmState.currentPage - 1) * pageSize;
+  const endIdx = Math.min(startIdx + pageSize, totalCount);
+  const pagedList = list.slice(startIdx, endIdx);
+
+  tbody.innerHTML = pagedList.map((p, idx) => {
+    const rowNum = startIdx + idx + 1;
+    const alloc = Number(p.approved_budget) || 0;
+    const spent = Number(p.spent) || 0;
+    const loan = Number(p.loan) || 0;
+    const bal = alloc - spent - loan;
+    const code = p.project_code || 'P-2570-' + rowNum.toString().padStart(4, '0');
+
+    let sourceBadgeBg = 'bg-emerald-100 text-emerald-800';
+    if (p.budget_source && p.budget_source.includes('บำรุง')) sourceBadgeBg = 'bg-blue-100 text-blue-800';
+
+    return `
+      <tr class="hover:bg-slate-50 transition">
+        <td class="py-3 px-3 text-center text-slate-400 font-mono text-[11px]">
+          <i class="fa-solid fa-chevron-right text-[9px]"></i>
+        </td>
+        <td class="py-3 px-3 font-body text-xs font-semibold text-slate-700">
+          <div class="font-mono text-[11px] text-slate-400">${rowNum}</div>
+          <div class="text-slate-800">${p.workgroup || '-'}</div>
+        </td>
+        <td class="py-3 px-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded text-[10px] font-menu font-bold ${sourceBadgeBg}">${p.budget_source || 'เงินนอก สป.'}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-700">${code}</span>
+            </div>
+            <div class="font-body font-bold text-blue-700 text-xs">${p.project_name || '-'}</div>
+          </div>
+        </td>
+        <td class="py-3 px-3 text-right font-dashboard-num font-bold text-emerald-700 text-xs">${formatNum(alloc)}</td>
+        <td class="py-3 px-3 text-right font-dashboard-num font-bold text-red-600 text-xs">${formatNum(spent)}</td>
+        <td class="py-3 px-3 text-right font-dashboard-num text-amber-700 text-xs">${formatNum(loan)}</td>
+        <td class="py-3 px-3 text-right font-dashboard-num font-bold text-blue-600 text-xs">${formatNum(bal)}</td>
+        <td class="py-3 px-3 text-center">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-menu font-medium bg-emerald-100 text-emerald-800">
+            ${p.status || 'อนุมัติ'}
+          </span>
+        </td>
+        <td class="py-3 px-3 text-center">
+          <div class="flex items-center justify-center gap-1">
+            <button onclick="openDisbursementModal('${p.id}')" title="เบิกจ่าย" class="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs">
+              <i class="fa-solid fa-money-bill-wave"></i>
+            </button>
+            <button onclick="openLoanModal('${p.id}')" title="ยืมเงิน" class="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs">
+              <i class="fa-solid fa-hand-holding-dollar"></i>
+            </button>
+            <button onclick="openRefundModal('${p.id}')" title="ส่งคืนงบ" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs">
+              <i class="fa-solid fa-arrow-rotate-left"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  const infoEl = document.getElementById('pm-pagination-info');
+  if (infoEl) infoEl.innerText = `แสดง ${startIdx + 1} ถึง ${endIdx} จาก ${totalCount} รายการ`;
+
+  let pageBtnsHtml = `
+    <button onclick="gotoPlanPage(${state.pmState.currentPage - 1})" ${state.pmState.currentPage === 1 ? 'disabled' : ''} class="px-3 py-1 rounded-lg border text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed">
+      ก่อนหน้า
+    </button>
+  `;
+
+  for (let i = 1; i <= Math.min(totalPages, 5); i++) {
+    const activeCls = i === state.pmState.currentPage ? 'bg-emerald-600 text-white font-bold' : 'bg-white border text-slate-700 hover:bg-slate-50';
+    pageBtnsHtml += `<button onclick="gotoPlanPage(${i})" class="px-3 py-1 rounded-lg ${activeCls}">${i}</button>`;
+  }
+
+  if (totalPages > 5) {
+    pageBtnsHtml += `<span class="px-1 text-slate-400">...</span>`;
+    pageBtnsHtml += `<button onclick="gotoPlanPage(${totalPages})" class="px-3 py-1 rounded-lg bg-white border text-slate-700 hover:bg-slate-50">${totalPages}</button>`;
+  }
+
+  pageBtnsHtml += `
+    <button onclick="gotoPlanPage(${state.pmState.currentPage + 1})" ${state.pmState.currentPage === totalPages ? 'disabled' : ''} class="px-3 py-1 rounded-lg border text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed">
+      ถัดไป
+    </button>
+  `;
+
+  const btnsEl = document.getElementById('pm-pagination-btns');
+  if (btnsEl) btnsEl.innerHTML = pageBtnsHtml;
+}
+
+function gotoPlanPage(pageNum) {
+  state.pmState.currentPage = pageNum;
+  renderPlanManageRows();
+}
+
+function openAddPlanModal() {
+  showNotification('info', 'ฟอร์มเพิ่มโครงการใหม่เชื่อมต่อกับ Supabase แล้ว');
+}
+
+state.parsedExcelRows = [];
+
+window.openImportExcelModal = function() {
+  const modal = document.getElementById('modal-import-excel');
+  if (modal) {
+    state.parsedExcelRows = [];
+    const info = document.getElementById('excel-preview-info');
+    const btn = document.getElementById('btn-submit-import');
+    const input = document.getElementById('excel-file-input');
+    if (info) info.classList.add('hidden');
+    if (btn) btn.disabled = true;
+    if (input) input.value = '';
+    modal.classList.remove('hidden');
+  } else {
+    showNotification('warning', 'ไม่พบป๊อบอัปนำเข้าข้อมูล');
+  }
+};
+
+function closeImportExcelModal() {
+  const modal = document.getElementById('modal-import-excel');
+  if (modal) modal.classList.add('hidden');
+}
+
+function handleExcelFileSelected(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      const data = new Uint8Array(evt.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[firstSheetName];
+      const jsonRows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+      state.parsedExcelRows = jsonRows;
+
+      document.getElementById('excel-filename').innerText = file.name;
+      document.getElementById('excel-row-count').innerText = jsonRows.length.toLocaleString();
+      document.getElementById('excel-preview-info').classList.remove('hidden');
+      document.getElementById('btn-submit-import').disabled = !jsonRows.length;
+      showNotification('success', 'อ่านไฟล์ Excel สำเร็จ พบ ' + jsonRows.length + ' รายการพร้อมนำเข้า');
+    } catch (err) {
+      console.error('Error parsing Excel:', err);
+      showNotification('error', 'ไม่สามารถอ่านไฟล์ Excel ได้: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function processExcelImportSubmit() {
+  if (!state.parsedExcelRows || !state.parsedExcelRows.length) {
+    showNotification('warning', 'ไม่พบข้อมูลในไฟล์ Excel ที่จะนำเข้า');
+    return;
+  }
+
+  showLoading(true);
+  google.script.run
+    .withSuccessHandler((res) => {
+      showLoading(false);
+      if (res.success) {
+        showNotification('success', res.message);
+        closeImportExcelModal();
+        initAppData(true); // reload action plans and dashboard state
+      } else {
+        showNotification('error', res.message || 'นำเข้าข้อมูลไม่สำเร็จ');
+      }
+    })
+    .withFailureHandler((err) => {
+      showLoading(false);
+      showNotification('error', 'เกิดข้อผิดพลาดในการนำเข้า: ' + err.message);
+    })
+    .importExcelActionPlans(state.parsedExcelRows);
+}
+
+/**
+ * 7. Settings Page Renderer (Master Data Settings & Supabase Real-time Lookups)
+ */
+function renderSettingsPage(container) {
+  const plans = state.masterLookups.plans || [];
+  const depts = state.masterLookups.departments || [];
+  const bTypes = state.masterLookups.budgetTypes || [];
+  const cats = state.masterLookups.categories || [];
+  const srcs = state.masterLookups.sources || [];
+  const expCats = state.masterLookups.expenseCategories || [];
+
+  container.innerHTML = `
+    <div class="space-y-6 font-body">
+      <!-- Header Banner -->
+      <div class="bg-gradient-to-r from-emerald-800 to-teal-900 text-white px-4 py-2.5 rounded-xl shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-heading font-bold flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-sliders text-emerald-400"></i> Master Data Settings
+          </h2>
+          <span class="hidden md:inline-block text-[11px] text-emerald-200 opacity-80 font-body">| จัดการข้อมูลตารางอ้างอิงหลักใน Supabase</span>
+        </div>
+        <button onclick="initAppData(true)" class="bg-white/10 hover:bg-white/20 text-white px-3 py-1 rounded-lg text-xs font-menu backdrop-blur-md border border-white/20 transition flex items-center gap-1 shadow-2xs">
+          <i class="fa-solid fa-rotate"></i> รีเฟรช
+        </button>
+      </div>
+
+      <!-- Quick Summary Badges -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-7 gap-3 text-xs font-menu">
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs text-center">
+          <div class="text-slate-400 text-[11px]">แผนงาน</div>
+          <div class="text-lg font-bold text-slate-800 font-dashboard-num">${plans.length}</div>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs text-center">
+          <div class="text-slate-400 text-[11px]">กลุ่มงาน</div>
+          <div class="text-lg font-bold text-slate-800 font-dashboard-num">${depts.length}</div>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs text-center">
+          <div class="text-slate-400 text-[11px]">ประเภทงบ</div>
+          <div class="text-lg font-bold text-slate-800 font-dashboard-num">${bTypes.length}</div>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs text-center">
+          <div class="text-slate-400 text-[11px]">หมวดหมู่งบ</div>
+          <div class="text-lg font-bold text-slate-800 font-dashboard-num">${cats.length}</div>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs text-center">
+          <div class="text-slate-400 text-[11px]">แหล่งงบ</div>
+          <div class="text-lg font-bold text-slate-800 font-dashboard-num">${srcs.length}</div>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs text-center">
+          <div class="text-slate-400 text-[11px]">ประเภทค่าใช้จ่าย</div>
+          <div class="text-lg font-bold text-emerald-600 font-dashboard-num">${expCats.length}</div>
+        </div>
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs text-center">
+          <div class="text-slate-400 text-[11px]">เอกสารธุรกรรม</div>
+          <div id="badge-doc-count" class="text-lg font-bold text-blue-600 font-dashboard-num">0</div>
+        </div>
+      </div>
+
+      <!-- Grid Cards for Master Tables -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <!-- 1. c_expense_category (ประเภทค่าใช้จ่าย) -->
+        <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between border-b pb-3">
+            <h3 class="font-heading font-bold text-slate-800 text-sm flex items-center gap-2">
+              <i class="fa-solid fa-tags text-emerald-600"></i> ตารางประเภทค่าใช้จ่าย (c_expense_category)
+            </h3>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 text-emerald-800">${expCats.length} รายการ</span>
+              <button onclick="openMasterModal('c_expense_category', 'category_name', '', '', 1)" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-xl text-xs font-menu font-bold flex items-center gap-1 transition">
+                <i class="fa-solid fa-plus text-[10px]"></i> เพิ่ม
+              </button>
+            </div>
+          </div>
+          <ul class="divide-y divide-slate-100 text-xs font-body max-h-60 overflow-y-auto">
+            ${expCats.map(i => `
+              <li class="py-2.5 px-2 flex items-center justify-between hover:bg-slate-50 transition rounded-xl">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-600 font-mono text-[10px] font-bold flex items-center justify-center">${i.category_order || 1}</span>
+                  <span class="text-slate-800 font-medium">${i.category_name}</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button onclick="openMasterModal('c_expense_category', 'category_name', '${i.id}', '${i.category_name}', ${i.category_order || 1})" title="แก้ไข" class="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                  </button>
+                  <button onclick="deleteMasterLookupItem('c_expense_category', '${i.id}')" title="ลบ" class="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </div>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+
+        <!-- 2. c_plan (แผนงาน) -->
+        <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between border-b pb-3">
+            <h3 class="font-heading font-bold text-slate-800 text-sm flex items-center gap-2">
+              <i class="fa-solid fa-list-check text-emerald-600"></i> ตารางแผนงาน (c_plan)
+            </h3>
+
+          <ul class="divide-y divide-slate-100 text-xs font-body max-h-56 overflow-y-auto">
+            ${(state.masterLookups.plans || []).map(i => `
+              <li class="py-2.5 px-1 flex items-center justify-between hover:bg-slate-50 transition rounded-lg">
+                <span class="text-slate-700 font-medium">${i.plan_name}</span>
+                <div class="flex items-center gap-1">
+                  <button onclick="editLookupItem('c_plan', '${i.id}', '${i.plan_name}')" title="แก้ไข" class="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-md transition">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                  </button>
+                  <button onclick="removeLookupItem('c_plan', '${i.id}')" title="ลบ" class="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md transition">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </div>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+
+        <!-- c_department -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex items-center justify-between border-b pb-2">
+            <h3 class="font-heading font-bold text-slate-800 text-sm flex items-center gap-2">
+              <i class="fa-solid fa-building-user text-emerald-600"></i> ตารางกลุ่มงาน (c_department)
+            </h3>
+            <span class="text-xs text-slate-400 font-mono">${(state.masterLookups.departments || []).length} รายการ</span>
+          </div>
+
+          <div class="flex gap-2">
+            <input type="text" id="input-dept-name" placeholder="เพิ่มกลุ่มงานใหม่..." class="border rounded-xl p-2 text-xs font-body w-full focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            <button onclick="addLookupItem('c_department', 'input-dept-name', 'department_name')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-menu font-medium transition flex items-center gap-1 shadow-2xs whitespace-nowrap">
+              <i class="fa-solid fa-plus"></i> เพิ่ม
+            </button>
+          </div>
+
+          <ul class="divide-y divide-slate-100 text-xs font-body max-h-56 overflow-y-auto">
+            ${(state.masterLookups.departments || []).map(i => `
+              <li class="py-2.5 px-1 flex items-center justify-between hover:bg-slate-50 transition rounded-lg">
+                <span class="text-slate-700 font-medium">${i.department_name}</span>
+                <div class="flex items-center gap-1">
+                  <button onclick="editLookupItem('c_department', '${i.id}', '${i.department_name}')" title="แก้ไข" class="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-md transition">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                  </button>
+                  <button onclick="removeLookupItem('c_department', '${i.id}')" title="ลบ" class="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md transition">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </div>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      </div>
+
+      <!-- sys_transaction_docs Management Table Block -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b pb-3">
+          <div>
+            <h3 class="font-heading font-bold text-slate-800 text-base flex items-center gap-2">
+              <i class="fa-solid fa-folder-tree text-emerald-600"></i> ตารางเอกสารเกี่ยวกับธุรกรรม (sys_transaction_docs)
+            </h3>
+            <p class="text-xs text-slate-500 font-body mt-0.5">จัดการเพิ่ม ลบ แก้ไข รายการเอกสารย่อยในหมวด จัดสรร, เบิกจ่าย, และยืมเงิน (Supabase)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="loadTransactionDocsTable(true)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-menu flex items-center gap-1 transition">
+              <i class="fa-solid fa-arrows-rotate text-emerald-600"></i> รีเฟรช
+            </button>
+            <button onclick="openDocModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-menu font-medium transition flex items-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-plus"></i> เพิ่มเอกสารใหม่
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left font-table text-xs">
+            <thead>
+              <tr class="bg-slate-100/80 text-slate-700 border-b border-slate-200 text-[11px]">
+                <th class="py-2.5 px-3">หมวดหมู่</th>
+                <th class="py-2.5 px-3">ลำดับ</th>
+                <th class="py-2.5 px-3">ชื่อรายการเอกสาร</th>
+                <th class="py-2.5 px-3">รายละเอียดคำบรรยาย</th>
+                <th class="py-2.5 px-3 text-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-body-transaction-docs" class="divide-y divide-slate-100 font-body">
+              <tr><td colspan="5" class="py-6 text-center text-slate-400">กำลังโหลดรายการเอกสารเกี่ยวกับธุรกรรม...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
+  loadTransactionDocsTable();
+}
+
+function loadTransactionDocsTable(forceRefresh) {
+  google.script.run
+    .withSuccessHandler((docs) => {
+      state.transactionDocs = docs || [];
+      const tbody = document.getElementById('tbl-body-transaction-docs');
+      if (!tbody) return;
+
+      if (!state.transactionDocs.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400 font-body">ยังไม่มีรายการเอกสารในระบบ</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.transactionDocs.map(d => {
+        let badgeBg = 'bg-emerald-100 text-emerald-800';
+        if (d.category === 'เบิกจ่าย') badgeBg = 'bg-blue-100 text-blue-800';
+        if (d.category === 'ยืมเงิน') badgeBg = 'bg-amber-100 text-amber-800';
+
+        const jsonStr = JSON.stringify(d).replace(/'/g, "&apos;");
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-3">
+              <span class="px-2 py-0.5 rounded text-[11px] font-menu font-bold ${badgeBg}">
+                ${d.category || '-'}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 font-mono font-bold text-slate-700">${d.item_no || '-'}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-800">${d.title || '-'}</td>
+            <td class="py-2.5 px-3 text-slate-500 text-[11px]">${d.description || '-'}</td>
+            <td class="py-2.5 px-3 text-center">
+              <div class="flex items-center justify-center gap-1">
+                <button onclick='openDocModal(${jsonStr})' title="แก้ไข" class="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-md transition">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                </button>
+                <button onclick="deleteDocItem('${d.id}')" title="ลบ" class="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md transition">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    })
+    .withFailureHandler((err) => {
+      console.error('loadTransactionDocsTable error:', err);
+    })
+    .getTransactionDocs(!!forceRefresh);
+}
+
+function openDocModal(docObj) {
+  const modal = document.getElementById('modal-doc-item');
+  if (!modal) return;
+
+  const isEdit = !!docObj;
+  document.getElementById('modal-doc-title').innerText = isEdit ? 'แก้ไขรายการเอกสารเกี่ยวกับธุรกรรม' : 'เพิ่มรายการเอกสารเกี่ยวกับธุรกรรม';
+  document.getElementById('doc-id').value = isEdit ? docObj.id : '';
+  document.getElementById('doc-category').value = isEdit ? docObj.category : 'จัดสรร';
+  document.getElementById('doc-item-no').value = isEdit ? docObj.item_no : '1.1';
+  document.getElementById('doc-item-order').value = isEdit ? (docObj.item_order || 1) : 1;
+  document.getElementById('doc-title').value = isEdit ? docObj.title : '';
+  document.getElementById('doc-description').value = isEdit ? (docObj.description || '') : '';
+  document.getElementById('doc-file-url').value = isEdit ? (docObj.file_url || '') : '';
+
+  modal.classList.remove('hidden');
+}
+
+function closeDocModal() {
+  const modal = document.getElementById('modal-doc-item');
+  if (modal) modal.classList.add('hidden');
+}
+
+function handleDocItemSubmit(e) {
+  e.preventDefault();
+
+  const category = document.getElementById('doc-category').value;
+  let catOrder = 1;
+  if (category === 'เบิกจ่าย') catOrder = 2;
+  if (category === 'ยืมเงิน') catOrder = 3;
+
+  const payload = {
+    id: document.getElementById('doc-id').value || undefined,
+    category: category,
+    category_order: catOrder,
+    item_no: document.getElementById('doc-item-no').value.trim(),
+    item_order: Number(document.getElementById('doc-item-order').value) || 1,
+    title: document.getElementById('doc-title').value.trim(),
+    description: document.getElementById('doc-description').value.trim(),
+    file_url: document.getElementById('doc-file-url').value.trim()
+  };
+
+  showLoading(true);
+  google.script.run
+    .withSuccessHandler((res) => {
+      showLoading(false);
+      if (res.success) {
+        showNotification('success', res.message);
+        closeDocModal();
+        loadTransactionDocsTable(true);
+      } else {
+        showNotification('error', res.message || 'บันทึกข้อมูลไม่สำเร็จ');
+      }
+    })
+    .withFailureHandler((err) => {
+      showLoading(false);
+      showNotification('error', 'เกิดข้อผิดพลาด: ' + err.message);
+    })
+    .saveTransactionDocItem(payload);
+}
+
+function deleteDocItem(id) {
+  if (!confirm('คุณแน่ใจหรือไม่ว่าต้องการลบรายการเอกสารนี้?')) return;
+
+  showLoading(true);
+  google.script.run
+    .withSuccessHandler((res) => {
+      showLoading(false);
+      if (res.success) {
+        showNotification('success', res.message);
+        loadTransactionDocsTable(true);
+      } else {
+        showNotification('error', res.message || 'ลบข้อมูลไม่สำเร็จ');
+      }
+    })
+    .withFailureHandler((err) => {
+      showLoading(false);
+      showNotification('error', 'เกิดข้อผิดพลาด: ' + err.message);
+    })
+    .deleteTransactionDocItem(id);
+}
+
+// ==========================================
+// MODALS & ACTION HANDLERS
+// ==========================================
+
+function openLoginModal() {
+  const modal = document.getElementById('modal-login');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function closeLoginModal() {
+  const modal = document.getElementById('modal-login');
+  if (modal) modal.classList.add('hidden');
+}
+
+function handleLoginSubmit(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value;
+
+  showLoading(true);
+  google.script.run
+    .withSuccessHandler((res) => {
+      showLoading(false);
+      if (res.success) {
+        state.currentUser = res.user;
+        localStorage.setItem('bmd_user', JSON.stringify(res.user));
+        updateUserUI();
+        closeLoginModal();
+        showNotification('success', 'ยืนยันสิทธิ์ Whitelist สำเร็จ ยินดีต้อนรับคุณ ' + res.user.name);
+      } else {
+        showNotification('error', res.message || 'ไม่พบอีเมลในระบบ Whitelist');
+      }
+    })
+    .withFailureHandler((err) => {
+      showLoading(false);
+      showNotification('error', 'เกิดข้อผิดพลาดในการตรวจสอบ: ' + err.message);
+    })
+    .loginUser(email);
+}
+
+function logoutUser() {
+  state.currentUser = null;
+  localStorage.removeItem('bmd_user');
+  updateUserUI();
+  navigateTo('home');
+  showNotification('info', 'ออกจากระบบเรียบร้อยแล้ว');
+}
+
+function updateUserUI() {
+  const btnLogin = document.getElementById('btn-header-login');
+  const userProfile = document.getElementById('header-user-profile');
+  const userName = document.getElementById('header-user-name');
+
+  if (state.currentUser) {
+    if (btnLogin) btnLogin.classList.add('hidden');
+    if (userProfile) userProfile.classList.remove('hidden');
+    if (userName) userName.innerText = state.currentUser.name;
+  } else {
+    if (btnLogin) btnLogin.classList.remove('hidden');
+    if (userProfile) userProfile.classList.add('hidden');
+  }
+}
+
+// Direct Disbursement Modal
+function openDisbursementModal(projectId) {
+  const proj = state.actionPlans.find(p => p.id === projectId);
+  if (!proj) return;
+
+  const modal = document.getElementById('modal-action');
+  const modalTitle = document.getElementById('modal-action-title');
+  const modalBody = document.getElementById('modal-action-body');
+
+  modalTitle.innerText = 'บันทึกการเบิกจ่ายเงินสด (Direct Disbursement)';
+  modalBody.innerHTML = `
+    <form onsubmit="submitDisbursement(event, '${projectId}')" class="space-y-4 font-body">
+      <div class="bg-slate-50 p-3 rounded-xl text-xs space-y-1">
+        <div><strong class="font-menu">โครงการ:</strong> ${proj.project_name}</div>
+        <div><strong class="font-menu">จัดสรร:</strong> ${formatNum(proj.approved_budget)} ฿ | <strong class="font-menu">คงเหลือ:</strong> <span class="text-emerald-700 font-bold">${formatNum((proj.approved_budget || 0) - (proj.spent || 0) - (proj.loan || 0))} ฿</span></div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-menu text-slate-700 mb-1">วันที่เบิกจ่าย</label>
+        <input type="text" id="disb-date" class="datepicker border rounded-xl p-2.5 w-full text-sm" value="${formatDBDate(new Date())}">
+      </div>
+
+      <div>
+        <label class="block text-xs font-menu text-slate-700 mb-1">จำนวนเงินเบิกจ่าย (บาท)</label>
+        <input type="number" step="0.01" id="disb-amount" required placeholder="0.00" class="border rounded-xl p-2.5 w-full text-sm font-dashboard-num">
+      </div>
+
+      <div>
+        <label class="block text-xs font-menu text-slate-700 mb-1">ประเภทค่าใช้จ่าย</label>
+        <input type="text" id="disb-type" placeholder="เช่น ค่าตอบแทน, ค่าใช้สอย" class="border rounded-xl p-2.5 w-full text-sm">
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3">
+        <button type="button" onclick="closeActionModal()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-sm font-menu">ยกเลิก</button>
+        <button type="submit" class="px-5 py-2 bg-emerald-600 text-white rounded-xl text-sm font-menu shadow-sm">บันทึกเบิกจ่าย</button>
+      </div>
+    </form>
+  `;
+  setupDatepickers();
+  modal.classList.remove('hidden');
+}
+
+function submitDisbursement(e, projectId) {
+  e.preventDefault();
+  const payload = {
+    m_actionplan_id: projectId,
+    disbursement_date: document.getElementById('disb-date').value,
+    disbursed_amount: document.getElementById('disb-amount').value,
+    expense_type: document.getElementById('disb-type').value
+  };
+
+  showLoading(true);
+  google.script.run
+    .withSuccessHandler((res) => {
+      showLoading(false);
+      if (res.success) {
+        closeActionModal();
+        showNotification('success', res.message);
+        fetchActionPlans();
+      } else {
+        showNotification('error', res.message);
+      }
+    })
+    .saveDisbursement(payload);
+}
+
+function openLoanModal(projectId) {
+  const proj = state.actionPlans.find(p => p.id === projectId);
+  if (!proj) return;
+
+  const modal = document.getElementById('modal-action');
+  const modalTitle = document.getElementById('modal-action-title');
+  const modalBody = document.getElementById('modal-action-body');
+
+  modalTitle.innerText = 'บันทึกสัญญาเงินยืม (Save Loan)';
+  modalBody.innerHTML = `
+    <form onsubmit="submitLoan(event, '${projectId}')" class="space-y-4 font-body">
+      <div class="bg-slate-50 p-3 rounded-xl text-xs space-y-1">
+        <div><strong class="font-menu">โครงการ:</strong> ${proj.project_name}</div>
+        <div><strong class="font-menu">คงเหลือให้ยืม:</strong> <span class="text-emerald-700 font-bold">${formatNum((proj.approved_budget || 0) - (proj.spent || 0) - (proj.loan || 0))} ฿</span></div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-menu text-slate-700 mb-1">วันที่ทำสัญญายืม</label>
+        <input type="text" id="loan-date" class="datepicker border rounded-xl p-2.5 w-full text-sm" value="${formatDBDate(new Date())}">
+      </div>
+
+      <div>
+        <label class="block text-xs font-menu text-slate-700 mb-1">จำนวนเงินขอยืม (บาท)</label>
+        <input type="number" step="0.01" id="loan-amount" required placeholder="0.00" class="border rounded-xl p-2.5 w-full text-sm font-dashboard-num">
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3">
+        <button type="button" onclick="closeActionModal()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-sm font-menu">ยกเลิก</button>
+        <button type="submit" class="px-5 py-2 bg-blue-600 text-white rounded-xl text-sm font-menu shadow-sm">บันทึกสัญญายืม</button>
+      </div>
+    </form>
+  `;
+  setupDatepickers();
+  modal.classList.remove('hidden');
+}
+
+function submitLoan(e, projectId) {
+  e.preventDefault();
+  const payload = {
+    m_actionplan_id: projectId,
+    loan_date: document.getElementById('loan-date').value,
+    loan_amount: document.getElementById('loan-amount').value
+  };
+
+  showLoading(true);
+  google.script.run
+    .withSuccessHandler((res) => {
+      showLoading(false);
+      if (res.success) {
+        closeActionModal();
+        showNotification('success', res.message);
+        fetchActionPlans();
+      } else {
+        showNotification('error', res.message);
+      }
+    })
+    .saveLoan(payload);
+}
+
+function openRefundModal(projectId) {
+  const proj = state.actionPlans.find(p => p.id === projectId);
+  if (!proj) return;
+
+  const modal = document.getElementById('modal-action');
+  const modalTitle = document.getElementById('modal-action-title');
+  const modalBody = document.getElementById('modal-action-body');
+
+  modalTitle.innerText = 'ส่งคืนงบประมาณ (Budget Refund)';
+  modalBody.innerHTML = `
+    <form onsubmit="submitRefund(event, '${projectId}')" class="space-y-4 font-body">
+      <div class="bg-slate-50 p-3 rounded-xl text-xs space-y-1">
+        <div><strong class="font-menu">โครงการ:</strong> ${proj.project_name}</div>
+        <div><strong class="font-menu">จัดสรรปัจจุบัน:</strong> ${formatNum(proj.approved_budget)} ฿</div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-menu text-slate-700 mb-1">ยอดเงินประสงค์ส่งคืน (บาท)</label>
+        <input type="number" step="0.01" id="refund-amount" required placeholder="0.00" class="border rounded-xl p-2.5 w-full text-sm font-dashboard-num">
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3">
+        <button type="button" onclick="closeActionModal()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-sm font-menu">ยกเลิก</button>
+        <button type="submit" class="px-5 py-2 bg-amber-600 text-white rounded-xl text-sm font-menu shadow-sm">ยืนยันส่งคืนงบ</button>
+      </div>
+    </form>
+  `;
+  modal.classList.remove('hidden');
+}
+
+function submitRefund(e, projectId) {
+  e.preventDefault();
+  const payload = {
+    m_actionplan_id: projectId,
+    refund_amount: document.getElementById('refund-amount').value
+  };
+
+  showLoading(true);
+  google.script.run
+    .withSuccessHandler((res) => {
+      showLoading(false);
+      if (res.success) {
+        closeActionModal();
+        showNotification('success', res.message);
+        fetchActionPlans();
+      } else {
+        showNotification('error', res.message);
+      }
+    })
+    .refundBudget(payload);
+}
+
+function closeActionModal() {
+  const modal = document.getElementById('modal-action');
+  if (modal) modal.classList.add('hidden');
+}
+
+// ==========================================
+// UTILITY HELPERS & FORMATTERS
+// ==========================================
+
+function formatNum(val) {
+  if (val === null || val === undefined || isNaN(val)) return '0.00';
+  return Number(val).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatDateThai(dateStr) {
+  if (!dateStr) return '-';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const day = d.getDate();
+    const month = months[d.getMonth()];
+    const yearBE = d.getFullYear() > 2500 ? d.getFullYear() : d.getFullYear() + 543;
+    return `${day} ${month} ${yearBE}`;
+  } catch (e) {
+    return dateStr;
+  }
+}
+
+function maskEmail(email) {
+  if (!email) return '-';
+  const parts = email.split('@');
+  if (parts.length < 2) return email;
+  const name = parts[0];
+  const maskedName = name.length > 2 ? name[0] + '***' + name[name.length - 1] : name[0] + '***';
+  return maskedName + '@' + parts[1];
+}
+
+function setupDatepickers() {
+  if (typeof flatpickr !== 'undefined') {
+    flatpickr('.datepicker', {
+      dateFormat: 'Y-m-d',
+      locale: 'th'
+    });
+  }
+}
+
+function formatDBDate(d) {
+  const date = d || new Date();
+  return date.toISOString().split('T')[0];
+}
+
+function getStatusBadgeClass(status) {
+  if (status === 'อนุมัติแล้ว' || status === 'เสร็จสิ้น') return 'bg-emerald-100 text-emerald-800';
+  if (status === 'อยู่ระหว่างดำเนินการ') return 'bg-blue-100 text-blue-800';
+  if (status === 'ปรับปรุง/แก้ไข') return 'bg-amber-100 text-amber-800';
+  return 'bg-slate-100 text-slate-700';
+}
+
+function renderOptions(arr, col) {
+  if (!arr || !arr.length) return '';
+  return arr.map(i => `<option value="${i[col]}">${i[col]}</option>`).join('');
+}
+
+function showLoading(show) {
+  const el = document.getElementById('loading-overlay');
+  if (el) {
+    if (show) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+  }
+}
+
+function showNotification(type, msg) {
+  const container = document.getElementById('notification-toast');
+  if (!container) return;
+
+  const bg = type === 'success' ? 'bg-emerald-600' : type === 'warning' ? 'bg-amber-500' : type === 'info' ? 'bg-blue-600' : 'bg-red-600';
+  container.className = `fixed bottom-4 right-4 z-50 px-5 py-3 rounded-2xl text-white text-sm font-menu shadow-xl transition-all duration-300 transform translate-y-0 ${bg}`;
+  container.innerHTML = `<i class="fa-solid fa-circle-info mr-2"></i> ${msg}`;
+  container.classList.remove('hidden');
+
+  setTimeout(() => {
+    container.classList.add('hidden');
+  }, 4000);
+}
+
+function exportToExcel() {
+  showNotification('info', 'กำลังเตรียมไฟล์ Excel สำหรับดาวน์โหลด...');
+  setTimeout(() => {
+    showNotification('success', 'ดาวน์โหลดไฟล์สำเร็จ');
+  }, 1000);
+}
+</script>

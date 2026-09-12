@@ -1,0 +1,219 @@
+<!-- Tailwind CSS & Web Fonts -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Google Fonts: Prompt, IBM Plex Sans Thai, Sarabun, Kanit -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Kanit:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- FontAwesome Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<!-- Flatpickr Datepicker (Thai Support) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/th.js"></script>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+  // Tailwind Configuration for Consistent Typography
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['"LINE Seed Sans TH"', 'Prompt', '"IBM Plex Sans Thai"', 'Sarabun', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+          heading: ['"LINE Seed Sans TH"', 'Prompt', '"IBM Plex Sans Thai"', 'sans-serif'],
+          menu: ['"LINE Seed Sans TH"', 'Prompt', '"IBM Plex Sans Thai"', 'sans-serif'],
+          body: ['"LINE Seed Sans TH"', '"IBM Plex Sans Thai"', 'Prompt', 'Sarabun', 'sans-serif'],
+          table: ['"IBM Plex Sans Thai"', '"LINE Seed Sans TH"', 'Prompt', 'Sarabun', 'sans-serif'],
+          logo: ['"LINE Seed Sans TH"', 'Prompt', 'sans-serif'],
+          'dashboard-num': ['"LINE Seed Sans TH"', 'Prompt', '"IBM Plex Sans Thai"', 'sans-serif']
+        }
+      }
+    }
+  };
+</script>
+
+<style>
+  /* Google Fonts & Custom Web Fonts Import */
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Kanit:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap');
+
+  /* LINE Seed Sans TH (Absolute CDN URLs with Fallback) */
+  @font-face {
+    font-family: 'LINE Seed Sans TH';
+    src: url('https://cdn.jsdelivr.net/gh/lazywasabi/thai-web-fonts@main/fonts/LINESeedSansTH/LINESeedSansTH-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'LINE Seed Sans TH';
+    src: url('https://cdn.jsdelivr.net/gh/lazywasabi/thai-web-fonts@main/fonts/LINESeedSansTH/LINESeedSansTH-Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  body {
+    font-family: 'LINE Seed Sans TH', 'Prompt', 'IBM Plex Sans Thai', 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-weight: 400;
+    color: #1f2937;
+    background-color: #f8fafc;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Specific Typography Classes according to Design Specs */
+  .font-logo {
+    font-family: 'LINE Seed Sans TH', 'Prompt', 'IBM Plex Sans Thai', sans-serif !important;
+    font-weight: 700;
+  }
+  .font-heading {
+    font-family: 'LINE Seed Sans TH', 'Prompt', 'IBM Plex Sans Thai', sans-serif !important;
+    font-weight: 600;
+  }
+  .font-menu {
+    font-family: 'LINE Seed Sans TH', 'Prompt', 'IBM Plex Sans Thai', sans-serif !important;
+    font-weight: 500;
+  }
+  .font-body {
+    font-family: 'LINE Seed Sans TH', 'IBM Plex Sans Thai', 'Prompt', 'Sarabun', sans-serif !important;
+    font-weight: 400;
+  }
+  .font-table {
+    font-family: 'IBM Plex Sans Thai', 'LINE Seed Sans TH', 'Prompt', 'Sarabun', sans-serif !important;
+    font-weight: 400;
+  }
+  .font-dashboard-num {
+    font-family: 'LINE Seed Sans TH', 'Prompt', 'IBM Plex Sans Thai', sans-serif !important;
+    font-weight: 700;
+  }
+
+  /* Theme Palette & Utility Classes */
+  .bg-theme-green {
+    background-color: #15803d;
+  }
+  .bg-theme-green-dark {
+    background-color: #166534;
+  }
+  .text-theme-green {
+    color: #15803d;
+  }
+  .border-theme-green {
+    border-color: #15803d;
+  }
+  .hover-bg-theme-green:hover {
+    background-color: #166534;
+  }
+
+  /* Sidebar Transition */
+  #sidebar {
+    transition: transform 0.3s ease-in-out, width 0.3s ease-in-out;
+  }
+  
+  .sidebar-collapsed {
+    transform: translateX(-100%);
+  }
+  
+  @media (min-width: 1024px) {
+    .sidebar-collapsed {
+      transform: translateX(0);
+      width: 0 !important;
+      overflow: hidden;
+      padding: 0 !important;
+    }
+  }
+
+  /* Custom Scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #f1f5f9;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+
+  /* Expandable Table Animations */
+  .tree-row-sub {
+    transition: all 0.2s ease;
+  }
+
+  /* Blind Email Input Mask Effect */
+  .blind-email-field {
+    letter-spacing: 0.1em;
+  }
+
+  /* KPI Card Custom Glass Effect */
+  .kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  }
+
+  /* Hide HTML5 input type=number spin buttons (△▽) across all browsers */
+  input[type=number]::-webkit-inner-spin-button, 
+  input[type=number]::-webkit-outer-spin-button { 
+    -webkit-appearance: none; 
+    margin: 0; 
+  }
+  input[type=number] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  /* Print Optimization for A4 Landscape PDF */
+  @media print {
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+    body {
+      background-color: #ffffff !important;
+      color: #000000 !important;
+      font-size: 11px !important;
+    }
+    #sidebar, header, nav, .print\:hidden {
+      display: none !important;
+    }
+    #main-content, #page-container {
+      padding: 0 !important;
+      margin: 0 !important;
+      max-width: 100% !important;
+      width: 100% !important;
+    }
+    .print\:block {
+      display: block !important;
+    }
+    .print\:grid-cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+    table {
+      page-break-inside: auto;
+    }
+    tr {
+      page-break-inside: avoid;
+      page-break-after: auto;
+    }
+    thead {
+      display: table-header-group;
+    }
+    tfoot {
+      display: table-footer-group;
+    }
+  }
+</style>
