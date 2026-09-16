@@ -1,4 +1,4 @@
-﻿# BMD LOEI - Budget Management Dashboard
+# BMD LOEI - Budget Management Dashboard
 > **ระบบติดตาม ตรวจสอบ และบริหารจัดการเสนอโครงการ**  
 > สำนักงานสาธารณสุขจังหวัดเลย (Strategy Loei MOPH) | เวอร์ชั่น 1.2.0
 
@@ -78,10 +78,17 @@ npx clasp push --force
 ทดสอบผ่าน Web App URL โหมดนักพัฒนา: https://script.google.com/macros/s/<SCRIPT_ID>/dev
 
 ### 2. นำขึ้นใช้งานจริงบนระบบงานหลัก (/exec)
-1. เข้าไปที่ Google Apps Script Editor $\rightarrow$ **Deploy** $\rightarrow$ **Manage deployments**
-2. เลือก Deployment ที่ใช้งานอยู่ $\rightarrow$ กดไอคอนดินสอ (Edit)
-3. เปลี่ยน Version เป็น **New Version** พร้อมใส่คำอธิบายการอัปเดต
-4. กด **Deploy** เพื่ออัปเดตระบบงานจริง
+สามารถอัปเดตเวอร์ชัน Production ผ่าน Clasp CLI ได้โดยตรง:
+```bash
+# สร้าง Version ใหม่บน Apps Script
+npx clasp version "v1.4.0 - คำอธิบายเวอร์ชัน"
+
+# Deploy เข้าสู่ Production Deployment ID เดิม
+npx clasp deploy -i AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA -V <VERSION_NUMBER> -d "คำอธิบาย"
+```
+
+- **Production Web App URL**: [https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec](https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec)
+- **Deployment ID**: `AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA`
 
 ---
 
