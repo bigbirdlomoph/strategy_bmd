@@ -72,10 +72,11 @@
 ## 🚀 ขั้นตอนการนำขึ้นระบบ (Deployment Guide)
 
 ### 1. ทดสอบบนสภาพแวดล้อมทดสอบ (/dev)
-`ash
+```bash
 npx clasp push --force
-`
-ทดสอบผ่าน Web App URL โหมดนักพัฒนา: https://script.google.com/macros/s/<SCRIPT_ID>/dev
+```
+- **Development Web App URL**: [https://script.google.com/macros/s/AKfycbzN_5y_ssQlvDanpWJEcK8PRXFXIT-kcUzkLCjq5_E1/dev](https://script.google.com/macros/s/AKfycbzN_5y_ssQlvDanpWJEcK8PRXFXIT-kcUzkLCjq5_E1/dev)
+- **Deployment ID (@HEAD)**: `AKfycbzN_5y_ssQlvDanpWJEcK8PRXFXIT-kcUzkLCjq5_E1`
 
 ### 2. นำขึ้นใช้งานจริงบนระบบงานหลัก (/exec)
 สามารถอัปเดตเวอร์ชัน Production ผ่าน Clasp CLI ได้โดยตรง:
