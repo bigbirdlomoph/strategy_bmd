@@ -1,0 +1,5 @@
+# Redirect shortcuts for BMD LOEI
+/gas        https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec 302!
+/dev        https://script.google.com/macros/s/AKfycbzN_5y_ssQlvDanpWJEcK8PRXFXIT-kcUzkLCjq5_E1/dev 302!
+/summary    /BMD_PROJECT_SUMMARY.html 200
+/docs       /BMD_PROJECT_SUMMARY.html 200

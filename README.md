@@ -88,7 +88,8 @@ npx clasp version "v1.4.0 - คำอธิบายเวอร์ชัน"
 npx clasp deploy -i AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA -V <VERSION_NUMBER> -d "คำอธิบาย"
 ```
 
-- **Production Web App URL**: [https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec](https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec)
+- **Production Portal URL (Netlify Short Link)**: [https://bmd-loei.netlify.app](https://bmd-loei.netlify.app)
+- **Production Web App URL (GAS Direct)**: [https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec](https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec)
 - **Deployment ID**: `AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA`
 
 ---

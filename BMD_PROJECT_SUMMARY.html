@@ -159,25 +159,44 @@
         <h2 class="text-lg font-heading font-bold text-slate-800">ศูนย์รวมลิงก์เข้าถึงระบบ (System Access Hub)</h2>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <!-- Production Link -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <!-- Netlify Portal Link -->
         <div class="bg-white rounded-2xl p-5 border-2 border-emerald-500 shadow-md relative overflow-hidden flex flex-col justify-between hover:shadow-lg transition">
           <div class="absolute top-0 right-0 bg-emerald-600 text-white text-[10px] font-heading font-bold px-3 py-1 rounded-bl-xl uppercase tracking-wider">
-            🚀 ใช้งานจริง (Live)
+            🌐 ลิงก์สั้นทางการ
           </div>
           <div class="space-y-2">
             <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg font-bold">
+              <i class="fa-solid fa-bolt"></i>
+            </div>
+            <h3 class="font-heading font-bold text-base text-slate-900">Netlify Portal (URL สั้น)</h3>
+            <p class="text-xs text-slate-500 font-body">ลิงก์สั้นความเร็วสูง จำง่าย ใช้งานสะดวก แถบที่อยู่คงที่ตลอดเวลา</p>
+            <div class="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200 text-[11px] font-mono break-all text-emerald-800 font-bold select-all">
+              https://bmd-loei.netlify.app
+            </div>
+          </div>
+          <div class="pt-4">
+            <a href="https://bmd-loei.netlify.app" target="_blank" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-heading font-bold flex items-center justify-center gap-2 shadow-sm transition">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> เปิดผ่าน Netlify Portal
+            </a>
+          </div>
+        </div>
+
+        <!-- Production Link -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm relative overflow-hidden flex flex-col justify-between hover:shadow-md transition">
+          <div class="space-y-2">
+            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-lg font-bold">
               <i class="fa-solid fa-globe"></i>
             </div>
-            <h3 class="font-heading font-bold text-base text-slate-900">Production Web App (/exec)</h3>
-            <p class="text-xs text-slate-500 font-body">ลิงก์ทางการสำหรับผู้ใช้งานทั่วไปและผู้บริหาร Deployment ID คงที่ถาวร</p>
+            <h3 class="font-heading font-bold text-base text-slate-900">GAS Production (/exec)</h3>
+            <p class="text-xs text-slate-500 font-body">ลิงก์ตรง Google Apps Script Production Web App (Deployment @11)</p>
             <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-[11px] font-mono break-all text-slate-700 select-all">
               https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec
             </div>
           </div>
           <div class="pt-4">
-            <a href="https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec" target="_blank" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-heading font-bold flex items-center justify-center gap-2 shadow-sm transition">
-              <i class="fa-solid fa-arrow-up-right-from-square"></i> เปิดระบบงานจริง
+            <a href="https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec" target="_blank" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-2.5 rounded-xl text-xs font-heading font-bold flex items-center justify-center gap-2 shadow-sm transition">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> เปิดลิงก์ตรง GAS
             </a>
           </div>
         </div>
