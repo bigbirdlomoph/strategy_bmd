@@ -121,39 +121,23 @@
       animation: spin 0.9s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
       margin-top: 8px;
     }
-    .quick-bar {
-      position: fixed;
-      bottom: 12px;
-      right: 12px;
-      z-index: 1000;
-      display: flex;
-      gap: 8px;
-      opacity: 0.35;
-      transition: opacity 0.25s ease;
-    }
-    .quick-bar:hover {
-      opacity: 1;
-    }
-    .quick-btn {
-      background: rgba(15, 23, 42, 0.85);
-      color: #e2e8f0;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      backdrop-filter: blur(8px);
-      padding: 6px 12px;
-      border-radius: 9999px;
-      font-size: 11px;
-      font-family: 'Prompt', sans-serif;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-      transition: all 0.2s ease;
-    }
-    .quick-btn:hover {
-      background: #047857;
-      color: #ffffff;
-      transform: translateY(-1px);
+    /* Hide Netlify Badge & Feedback Drawer completely */
+    #netlify-badge,
+    [id*="netlify-badge"],
+    [class*="netlify-badge"],
+    netlify-drawer,
+    .netlify-drawer,
+    iframe[src*="netlify"],
+    div[data-netlify-deploy-id],
+    a[href*="netlify.com"] {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      width: 0 !important;
+      height: 0 !important;
+      position: absolute !important;
+      clip: rect(0, 0, 0, 0) !important;
     }
     @keyframes spin {
       to { transform: rotate(360deg); }
@@ -192,16 +176,6 @@
     sandbox="allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-downloads"
     title="BMD LOEI System"
   ></iframe>
-
-  <!-- Quick Floating Tools (Discreet bottom-right menu) -->
-  <div class="quick-bar">
-    <a href="/summary" class="quick-btn" title="ดูคู่มือและเอกสารสรุปโครงการ">
-      <i class="fa-solid fa-book-bookmark text-amber-400"></i> สรุปโครงการ
-    </a>
-    <a href="https://script.google.com/macros/s/AKfycbwAU-4jpU7AJmXARSrgU4DwoK8tdp1ueBJtGdy8Q5T2-99nyg1Z6A4DjxhfZuCXRVC4GA/exec" target="_blank" rel="noopener noreferrer" class="quick-btn" title="เปิดผ่านลิงก์ตรง Google Apps Script">
-      <i class="fa-solid fa-arrow-up-right-from-square text-emerald-400"></i> เปิดแท็บใหม่
-    </a>
-  </div>
 
   <script>
     const frame = document.getElementById('app-frame');
