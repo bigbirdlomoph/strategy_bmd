@@ -186,6 +186,12 @@ function testSaveProjectDistrictAllocations() {
  * Web App Entry Point
  */
 function doGet(e) {
+  if (e && e.parameter && (e.parameter.page === 'slides' || e.parameter.view === 'slides')) {
+    return HtmlService.createHtmlOutputFromFile('bmd_presentation_slides')
+      .setTitle('สไลด์นำเสนอระบบ BMD LOEI | สำนักงานสาธารณสุขจังหวัดเลย')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+  }
   const template = HtmlService.createTemplateFromFile('Index');
   template.buildTime = new Date().getTime();
   return template.evaluate()
@@ -668,7 +674,39 @@ function getActionPlans(filters = {}) {
 }
 
 /**
- * Auto-resolve FK IDs (c_plan_id, c_department_id, c_budget_type_id, c_source_id, c_category_id) from Thai text names
+ * Normalize Thai text for flexible matching (collapse spaces and trim).
+ */
+function normalizeMasterName_(str) {
+  return (str || '').toString().replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Compute target_quarter (e.g. 'Q1,Q2') from comma-separated Thai target_months.
+ */
+function computeTargetQuarter_(monthsStr) {
+  const s = (monthsStr || '').toString();
+  if (!s.trim()) return '';
+  const quarters = [];
+  if (/(ต\.ค\.|พ\.ย\.|ธ\.ค\.)/.test(s)) quarters.push('Q1');
+  if (/(ม\.ค\.|ก\.พ\.|มี\.ค\.)/.test(s)) quarters.push('Q2');
+  if (/(เม\.ย\.|พ\.ค\.|มิ\.ย\.)/.test(s)) quarters.push('Q3');
+  if (/(ก\.ค\.|ส\.ค\.|ก\.ย\.)/.test(s)) quarters.push('Q4');
+  return quarters.join(',');
+}
+
+/**
+ * Parse numeric cell safely (handles commas and whitespace).
+ */
+function parseNumericCell_(val) {
+  if (val === null || val === undefined || val === '') return 0;
+  if (typeof val === 'number') return isNaN(val) ? 0 : val;
+  const cleaned = String(val).replace(/,/g, '').trim();
+  const num = Number(cleaned);
+  return isNaN(num) ? 0 : num;
+}
+
+/**
+ * Auto-resolve FK IDs (c_plan_id, c_department_id, c_budget_type_id, c_source_id, c_category_id, c_process_id) from Thai text names
  */
 function resolveActionPlanForeignKeys(payload, lookups = null) {
   if (!lookups) {
@@ -679,23 +717,30 @@ function resolveActionPlanForeignKeys(payload, lookups = null) {
     }
   }
 
-  // 1. Resolve c_plan_id
+  // 1. Resolve c_plan_id (exact, normalized whitespace, or strip 'แผนงาน N ' prefix)
   if (payload.plan_name && lookups.plans) {
-    const searchPlan = (payload.plan_name || '').toString().trim();
-    const matched = lookups.plans.find(p => 
-      (p.plan_name || '').toString().trim() === searchPlan || 
-      (p.plan_code || '').toString().trim() === searchPlan || 
+    const searchPlan = normalizeMasterName_(payload.plan_name);
+    const searchNoPrefix = searchPlan.replace(/^แผนงาน\s*\d+\s*/, '').trim();
+    let matched = lookups.plans.find(p =>
+      normalizeMasterName_(p.plan_name) === searchPlan ||
+      normalizeMasterName_(p.plan_code) === searchPlan ||
       String(p.id) === String(payload.c_plan_id)
     );
+    if (!matched && searchNoPrefix) {
+      matched = lookups.plans.find(p => {
+        const dbNoPrefix = normalizeMasterName_(p.plan_name).replace(/^แผนงาน\s*\d+\s*/, '').trim();
+        return dbNoPrefix === searchNoPrefix || dbNoPrefix.includes(searchNoPrefix) || searchNoPrefix.includes(dbNoPrefix);
+      });
+    }
     if (matched && matched.id) payload.c_plan_id = matched.id;
   }
 
   // 2. Resolve c_department_id
   if (payload.workgroup && lookups.departments) {
-    const searchDept = (payload.workgroup || '').toString().trim();
-    const matched = lookups.departments.find(d => 
-      (d.department_name || '').toString().trim() === searchDept || 
-      (d.department_code || '').toString().trim() === searchDept || 
+    const searchDept = normalizeMasterName_(payload.workgroup);
+    const matched = lookups.departments.find(d =>
+      normalizeMasterName_(d.department_name) === searchDept ||
+      normalizeMasterName_(d.department_code) === searchDept ||
       String(d.id) === String(payload.c_department_id)
     );
     if (matched && matched.id) payload.c_department_id = matched.id;
@@ -703,10 +748,10 @@ function resolveActionPlanForeignKeys(payload, lookups = null) {
 
   // 3. Resolve c_budget_type_id
   if (payload.budget_type_name && lookups.budgetTypes) {
-    const searchType = (payload.budget_type_name || '').toString().trim();
-    const matched = lookups.budgetTypes.find(b => 
-      (b.budget_type_name || '').toString().trim() === searchType || 
-      (b.budget_type_code || '').toString().trim() === searchType || 
+    const searchType = normalizeMasterName_(payload.budget_type_name);
+    const matched = lookups.budgetTypes.find(b =>
+      normalizeMasterName_(b.budget_type_name) === searchType ||
+      normalizeMasterName_(b.budget_type_code) === searchType ||
       String(b.id) === String(payload.c_budget_type_id)
     );
     if (matched && matched.id) payload.c_budget_type_id = matched.id;
@@ -714,37 +759,42 @@ function resolveActionPlanForeignKeys(payload, lookups = null) {
 
   // 4. Resolve c_source_id
   if (payload.budget_source && lookups.sources) {
-    const searchSrc = (payload.budget_source || '').toString().trim();
-    const matched = lookups.sources.find(s => 
-      (s.source_name || '').toString().trim() === searchSrc || 
-      (s.source_code || '').toString().trim() === searchSrc || 
+    const searchSrc = normalizeMasterName_(payload.budget_source);
+    const matched = lookups.sources.find(s =>
+      normalizeMasterName_(s.source_name) === searchSrc ||
+      normalizeMasterName_(s.source_code) === searchSrc ||
       String(s.id) === String(payload.c_source_id)
     );
     if (matched && matched.id) payload.c_source_id = matched.id;
   }
 
-  // 5. Resolve c_category_id (if strategy/category present)
-  if (payload.category_name && lookups.categories) {
-    const searchCat = (payload.category_name || '').toString().trim();
-    const matched = lookups.categories.find(c => 
-      (c.category_name || '').toString().trim() === searchCat || 
-      String(c.id) === String(payload.c_category_id)
+  // 5. Resolve c_category_id (supports ID 1-4, exact name, or normalized without 'หมวด'/'งาน'/'การ')
+  if ((payload.category_name || payload.c_category_id) && lookups.categories) {
+    const searchCat = normalizeMasterName_(payload.category_name);
+    const stripCat = (s) => normalizeMasterName_(s).replace(/^หมวด\s*/, '').replace(/(งาน|การ)/g, '').replace(/\s+/g, '');
+    const searchStripped = stripCat(searchCat);
+    let matched = lookups.categories.find(c =>
+      String(c.id) === String(payload.c_category_id) ||
+      String(c.id) === searchCat ||
+      normalizeMasterName_(c.category_name) === searchCat ||
+      normalizeMasterName_(c.category_code) === searchCat
     );
+    if (!matched && searchStripped) {
+      matched = lookups.categories.find(c => {
+        const dbStripped = stripCat(c.category_name);
+        return dbStripped === searchStripped || dbStripped.includes(searchStripped) || searchStripped.includes(dbStripped);
+      });
+    }
     if (matched && matched.id) payload.c_category_id = matched.id;
   }
 
   // 6. Resolve c_plan_status_id
-  const statusName = (payload.status || payload.status_name || 'อนุมัติ').toString().trim();
+  const statusName = normalizeMasterName_(payload.status || payload.status_name || 'อนุมัติ');
   if (lookups.planStatuses) {
-    const matchedSt = lookups.planStatuses.find(s => 
-      (s.status_name || '').toString().trim() === statusName || 
-      String(s.id) === String(payload.c_plan_status_id)
-    );
-    if (matchedSt && matchedSt.id) payload.c_plan_status_id = matchedSt.id;
-  }
-  if (lookups.planStatuses) {
-    const matched = lookups.planStatuses.find(st => 
-      st.status_name === statusName || st.status_code === statusName || String(st.id) === String(payload.c_plan_status_id)
+    const matched = lookups.planStatuses.find(st =>
+      normalizeMasterName_(st.status_name) === statusName ||
+      normalizeMasterName_(st.status_code) === statusName ||
+      String(st.id) === String(payload.c_plan_status_id)
     );
     if (matched && matched.id) {
       payload.c_plan_status_id = matched.id;
@@ -752,49 +802,172 @@ function resolveActionPlanForeignKeys(payload, lookups = null) {
     }
   }
 
+  // 7. Resolve c_process_id (exact, normalized whitespace, or ignoring 'และ')
+  if (payload.operation_type && lookups.processes) {
+    const searchProc = normalizeMasterName_(payload.operation_type);
+    const compactProc = searchProc.replace(/และ/g, '').replace(/\s+/g, '');
+    let matchedProc = lookups.processes.find(p =>
+      normalizeMasterName_(p.process_name) === searchProc ||
+      String(p.id) === String(payload.c_process_id)
+    );
+    if (!matchedProc && compactProc) {
+      matchedProc = lookups.processes.find(p =>
+        normalizeMasterName_(p.process_name).replace(/และ/g, '').replace(/\s+/g, '') === compactProc
+      );
+    }
+    if (matchedProc && matchedProc.id) payload.c_process_id = matchedProc.id;
+  }
+
   return payload;
 }
 
 /**
- * Import Action Plans (Projects/Activities) from Excel (17 Columns A to Q)
+ * Normalize Thai text for duplicate matching (strip year suffixes, province, whitespace, punctuation).
  */
-function importExcelActionPlans(rowsPayload) {
+function normalizeDupCompare_(str) {
+  return (str || '')
+    .toString()
+    .toLowerCase()
+    .replace(/ปีงบประมาณ(\s*พ\.?ศ\.?)?\s*25\d{2}/g, '')
+    .replace(/ประจำปี(\s*พ\.?ศ\.?)?\s*25\d{2}/g, '')
+    .replace(/จังหวัดเลย/g, '')
+    .replace(/[\s\u200B-\u200D\uFEFF().,\-_/]+/g, '');
+}
+
+/**
+ * Fetch lightweight list of existing action plans directly from m_actionplan for duplicate checking.
+ */
+function getExistingActionPlansForDuplicateCheck(fiscalYear) {
+  try {
+    let ep = 'm_actionplan?select=id,fiscal_year,project_no,project_code,workgroup,project_name,main_activity,sub_activity,approved_budget,spent,loan';
+    if (fiscalYear && fiscalYear !== 'all') {
+      ep += '&fiscal_year=eq.' + encodeURIComponent(String(fiscalYear));
+    }
+    const rows = fetchSupabase(ep, { useCache: false }) || [];
+    return { success: true, data: Array.isArray(rows) ? rows : [] };
+  } catch (err) {
+    return { success: false, message: err.message, data: [] };
+  }
+}
+
+/**
+ * Import Action Plans (Projects/Activities) from Excel (20 Columns A to T)
+ * Supports server-side duplicate activity guard and PostgREST bulk insert with row-by-row fallback.
+ */
+function importExcelActionPlans(rowsPayload, options) {
   try {
     if (!Array.isArray(rowsPayload) || !rowsPayload.length) {
-      return { success: false, message: 'ไม่พบแถวข้อมูลที่จะนำเข้า' };
+      return { success: false, message: 'ไม่พบแถวข้อมูลที่จะนำเข้า', insertedCount: 0, skippedCount: 0, failCount: 0, errors: [] };
     }
 
-    let successCount = 0;
+    const opts = options || {};
+    const skipDuplicates = opts.skipDuplicates !== false;
+    const lookups = getMasterLookups();
+    const touchedFys = new Set(['2570', '2569']);
+
+    // Collect fiscal years in this batch
+    rowsPayload.forEach(row => {
+      const fyVal = parseNumericCell_(row.fiscal_year || row['ปีงบประมาณ']) || getFiscalYear();
+      touchedFys.add(String(fyVal));
+    });
+
+    // Load existing records per touched fiscal year (for duplicate guard + sequential project_code)
+    const existingActKeys = new Set();
+    const maxSeqByFy = {};
+
+    touchedFys.forEach(fyStr => {
+      const existingRows = fetchSupabase(
+        'm_actionplan?select=id,fiscal_year,project_code,workgroup,project_name,main_activity,sub_activity&fiscal_year=eq.' + encodeURIComponent(fyStr),
+        { useCache: false }
+      ) || [];
+      let maxSeq = Array.isArray(existingRows) ? existingRows.length : 0;
+      if (Array.isArray(existingRows)) {
+        existingRows.forEach(er => {
+          const pc = String(er.project_code || '');
+          const m = pc.match(/P-\d+-(\d+)$/);
+          if (m && Number(m[1]) > maxSeq) maxSeq = Number(m[1]);
+
+          const np = normalizeDupCompare_(er.project_name);
+          const nm = normalizeDupCompare_(er.main_activity);
+          const ns = normalizeDupCompare_(er.sub_activity);
+          if (np) {
+            existingActKeys.add(fyStr + '||' + np + '||' + nm + '||' + ns);
+            if (ns) existingActKeys.add(fyStr + '|SUB|' + np + '||' + ns);
+            if (!ns && nm) existingActKeys.add(fyStr + '|SUB|' + np + '||' + nm);
+          }
+        });
+      }
+      maxSeqByFy[fyStr] = maxSeq;
+    });
+
+    const toInsert = [];
+    let skippedCount = 0;
     let failCount = 0;
     const errors = [];
-    const lookups = getMasterLookups();
 
     rowsPayload.forEach((row, idx) => {
-      // Map Columns A-Q to m_actionplan columns
-      const fiscalYear = Number(row.fiscal_year || row['ปีงบประมาณ'] || getFiscalYear()) || getFiscalYear();
-      const workgroup = (row.workgroup || row['กลุ่มงาน'] || '-').toString().trim();
-      const planName = (row.plan_name || row['แผนงาน'] || '-').toString().trim();
-      const projectNo = (row.project_no || row['ลำดับโครงการ'] || row['ลำดับ'] || '').toString().trim();
+      const fiscalYear = parseNumericCell_(row.fiscal_year || row['ปีงบประมาณ']) || getFiscalYear();
+      const fyStr = String(fiscalYear);
+      const workgroup = normalizeMasterName_(row.workgroup || row['กลุ่มงาน'] || '-');
+      const categoryName = normalizeMasterName_(row.category_name || row['หมวด'] || row['รหัสหมวด'] || '');
+      const planName = normalizeMasterName_(row.plan_name || row['แผนงาน'] || '-');
+      const projectNo = (row.project_no !== undefined && row.project_no !== null && row.project_no !== '')
+        ? String(row.project_no).trim()
+        : (row['ลำดับโครงการ'] !== undefined && row['ลำดับโครงการ'] !== null && row['ลำดับโครงการ'] !== ''
+          ? String(row['ลำดับโครงการ']).trim()
+          : (row['ลำดับ'] !== undefined && row['ลำดับ'] !== null ? String(row['ลำดับ']).trim() : ''));
       const projectName = (row.project_name || row['โครงการ'] || '-').toString().trim();
       const mainActivity = (row.main_activity || row['กิจกรรมหลัก'] || '').toString().trim();
       const subActivity = (row.sub_activity || row['กิจกรรมย่อย'] || '').toString().trim();
-      const budgetType = (row.budget_type_name || row['ประเภทงบ'] || '-').toString().trim();
-      const budgetSource = (row.budget_source || row['แหล่งงบประมาณ'] || '-').toString().trim();
-      const budgetCode = (row.budget_code || row['รหัสงบประมาณ'] || '').toString().trim();
-      const activityCode = (row.activity_code || row['รหัสกิจกรรม'] || '').toString().trim();
+
+      // Server-side duplicate check at activity level (check against DB records only so intra-file multi-source rows aren't skipped)
+      const np = normalizeDupCompare_(projectName);
+      const nm = normalizeDupCompare_(mainActivity);
+      const ns = normalizeDupCompare_(subActivity);
+      const fullKey = fyStr + '||' + np + '||' + nm + '||' + ns;
+      const subKey = ns ? (fyStr + '|SUB|' + np + '||' + ns) : (nm ? (fyStr + '|SUB|' + np + '||' + nm) : '');
+
+      if (skipDuplicates && np && (existingActKeys.has(fullKey) || (subKey && existingActKeys.has(subKey)))) {
+        skippedCount++;
+        return;
+      }
+
+      let budgetType = normalizeMasterName_(row.budget_type_name || row['ประเภทงบ'] || row['ประเภทงบประมาณ'] || '-');
+      let budgetSource = normalizeMasterName_(row.budget_source || row['แหล่งงบประมาณ'] || row['แหล่งงบ'] || '-');
+      let operationType = normalizeMasterName_(row.operation_type || row['รูปแบบการดำเนินงาน/กิจกรรม'] || row['รูปแบบการดำเนินงาน'] || row['รูปแบบการดำเนินโครงการ'] || '');
+      const budgetCode = (row.budget_code !== undefined && row.budget_code !== null && row.budget_code !== '' ? String(row.budget_code) : (row['รหัสงบประมาณ'] !== undefined && row['รหัสงบประมาณ'] !== null ? String(row['รหัสงบประมาณ']) : '')).trim();
+      const activityCode = (row.activity_code !== undefined && row.activity_code !== null && row.activity_code !== '' ? String(row.activity_code) : (row['รหัสกิจกรรม'] !== undefined && row['รหัสกิจกรรม'] !== null ? String(row['รหัสกิจกรรม']) : '')).trim();
       const respPerson = (row.responsible_person || row['ผู้รับผิดชอบ'] || '').toString().trim();
-      const planBudget = Number(row.approved_plan_budget || row['อนุมัติตามแผน']) || 0;
-      const allocBudget = Number(row.approved_budget || row['จัดสรร']) || 0;
+      let planBudget = parseNumericCell_(row.approved_plan_budget !== undefined && row.approved_plan_budget !== '' ? row.approved_plan_budget : row['อนุมัติตามแผน']);
+      let allocBudget = parseNumericCell_(row.approved_budget !== undefined && row.approved_budget !== '' ? row.approved_budget : row['จัดสรร']);
       const targetMonths = (row.target_months || row['เดือนที่ดำเนินการ'] || '').toString().trim();
+      const targetQuarter = computeTargetQuarter_(targetMonths);
       const expenseCat = (row.expense_category || row['ประเภทค่าใช้จ่าย'] || '').toString().trim();
       const budgetDetails = (row.budget_details || row['รายละเอียดงบประมาณ'] || '').toString().trim();
-      const targetGroup = (row.target_group || row['กลุ่มเป้าหมาย/พื้นที่'] || row['โรงพยาบาลในจังหวัดเลยทุกแห่ง'] || '').toString().trim();
+      const targetGroup = (row.target_group || row['กลุ่มเป้าหมายของกิจกรรมหลัก'] || row['กลุ่มเป้าหมาย/พื้นที่'] || row['โรงพยาบาลในจังหวัดเลยทุกแห่ง'] || '').toString().trim();
 
-      const projectCode = (row.project_code || row['รหัสโครงการ'] || ('P-' + fiscalYear + '-' + (projectNo || (idx + 1).toString().padStart(4, '0')))).toString().trim();
+      const isNoBudget = (budgetType === 'ไม่ใช้งบประมาณ' || budgetType.includes('ไม่ใช้งบ'));
+      const isRoutineProc = operationType.includes('ภารกิจประจำที่ไม่ต้องใช้งบประมาณ') || operationType.includes('Routen') || operationType.includes('Routine');
+
+      if (isNoBudget) {
+        if (!operationType || operationType === '-') operationType = 'ภารกิจประจำที่ไม่ต้องใช้งบประมาณ (Routen)';
+        if (!budgetSource || budgetSource === '-' || budgetSource === '') budgetSource = 'ไม่ใช้งบประมาณ';
+        planBudget = 0;
+        allocBudget = 0;
+      } else if (isRoutineProc) {
+        if (!budgetType || budgetType === '-' || budgetType === '') budgetType = 'ไม่ใช้งบประมาณ';
+        if (!budgetSource || budgetSource === '-' || budgetSource === '') budgetSource = 'ไม่ใช้งบประมาณ';
+        planBudget = 0;
+        allocBudget = 0;
+      }
+
+      maxSeqByFy[fyStr] = (maxSeqByFy[fyStr] || 0) + 1;
+      const projectCode = (row.project_code || row['รหัสโครงการ'] || ('P-' + fyStr + '-' + String(maxSeqByFy[fyStr]).padStart(4, '0'))).toString().trim();
 
       let dbPayload = {
         fiscal_year: fiscalYear,
         workgroup: workgroup,
+        category_name: categoryName,
         plan_name: planName,
         project_no: projectNo,
         project_name: projectName,
@@ -802,6 +975,7 @@ function importExcelActionPlans(rowsPayload) {
         sub_activity: subActivity,
         budget_type_name: budgetType,
         budget_source: budgetSource,
+        operation_type: operationType || null,
         budget_code: budgetCode,
         activity_code: activityCode,
         responsible_person: respPerson,
@@ -810,6 +984,7 @@ function importExcelActionPlans(rowsPayload) {
         spent: 0,
         loan: 0,
         target_months: targetMonths,
+        target_quarter: targetQuarter || null,
         expense_category: expenseCat,
         budget_details: budgetDetails,
         target_group: targetGroup,
@@ -818,46 +993,82 @@ function importExcelActionPlans(rowsPayload) {
         created_at: new Date().toISOString()
       };
 
-      // Auto-resolve FK IDs and Sanitize Payload
       dbPayload = resolveActionPlanForeignKeys(dbPayload, lookups);
       dbPayload = sanitizeActionPlanPayload(dbPayload);
 
-      try {
-        const result = fetchSupabase('m_actionplan', { method: 'post', body: dbPayload });
-        if (result && ((Array.isArray(result) && result.length > 0) || (!Array.isArray(result) && result.id))) {
-          successCount++;
-        } else {
-          failCount++;
-          errors.push('แถวที่ ' + (idx + 1) + ': ไม่ได้รับการยืนยันจาก Supabase');
-        }
-      } catch (errRow) {
-        failCount++;
-        errors.push('แถวที่ ' + (idx + 1) + ': ' + errRow.message);
-        console.warn('Import row ' + (idx + 1) + ' failed:', errRow.toString());
-      }
+      // Ensure uniform keys across all rows for PostgREST bulk insert (PGRST102)
+      const uniformCols = [
+        'fiscal_year', 'project_no', 'project_code', 'project_name',
+        'c_department_id', 'c_plan_id', 'c_budget_type_id', 'c_source_id',
+        'c_category_id', 'c_plan_status_id', 'c_process_id', 'workgroup', 'plan_name',
+        'budget_type_name', 'budget_source', 'main_activity', 'sub_activity',
+        'budget_code', 'activity_code', 'responsible_person', 'approved_plan_budget',
+        'approved_budget', 'spent', 'loan', 'target_months', 'target_quarter',
+        'operation_type', 'expense_category', 'budget_details', 'target_group', 'status',
+        'created_at'
+      ];
+      const uniformPayload = {};
+      uniformCols.forEach(k => {
+        uniformPayload[k] = (dbPayload[k] !== undefined) ? dbPayload[k] : null;
+      });
+
+      toInsert.push({ rowIndex: idx + 1, payload: uniformPayload });
     });
 
-    invalidateCache(['m_actionplan_all', 'm_actionplan_fy_2570', 'm_actionplan_fy_2569', 'dashboard_kpis_2570']);
+    let insertedCount = 0;
+    const BULK_SIZE = 100;
+    for (let i = 0; i < toInsert.length; i += BULK_SIZE) {
+      const chunk = toInsert.slice(i, i + BULK_SIZE);
+      const bodies = chunk.map(x => x.payload);
+      let bulkOk = false;
+      try {
+        fetchSupabase('m_actionplan', {
+          method: 'post',
+          body: bodies,
+          prefer: 'return=minimal'
+        });
+        // fetchSupabase returns [] or {} on 201 return=minimal unless it throws
+        insertedCount += chunk.length;
+        bulkOk = true;
+      } catch (errBulk) {
+        console.warn('Bulk insert chunk failed, falling back to row-by-row:', errBulk.toString());
+      }
 
-    if (successCount > 0 && failCount === 0) {
-      return {
-        success: true,
-        message: 'นำเข้าข้อมูลโครงการสำเร็จทั้งหมด ' + successCount + ' รายการ'
-      };
-    } else if (successCount > 0 && failCount > 0) {
-      return {
-        success: true,
-        message: 'นำเข้าสำเร็จ ' + successCount + ' รายการ, ล้มเหลว ' + failCount + ' รายการ\n' + errors.slice(0, 5).join('\n')
-      };
-    } else {
-      return {
-        success: false,
-        message: 'นำเข้าข้อมูลล้มเหลวทั้งหมด ' + failCount + ' รายการ กรุณาตรวจสอบ RLS Policy ใน Supabase\n' + errors.slice(0, 5).join('\n')
-      };
+      if (!bulkOk) {
+        chunk.forEach(item => {
+          try {
+            fetchSupabase('m_actionplan', { method: 'post', body: item.payload });
+            insertedCount++;
+          } catch (errRow) {
+            failCount++;
+            errors.push('แถวที่ ' + item.rowIndex + ': ' + errRow.message);
+          }
+        });
+      }
     }
+
+    const cacheKeys = ['m_actionplan_all'];
+    touchedFys.forEach(fyKey => {
+      cacheKeys.push('m_actionplan_fy_' + fyKey);
+      cacheKeys.push('dashboard_kpis_' + fyKey);
+    });
+    invalidateCache(cacheKeys);
+
+    const summaryMsg = `นำเข้าสำเร็จ ${insertedCount} รายการ` +
+      (skippedCount > 0 ? ` (ข้ามรายการซ้ำ ${skippedCount} รายการ)` : '') +
+      (failCount > 0 ? ` (ล้มเหลว ${failCount} รายการ)` : '');
+
+    return {
+      success: insertedCount > 0 || (skippedCount > 0 && failCount === 0),
+      insertedCount: insertedCount,
+      skippedCount: skippedCount,
+      failCount: failCount,
+      errors: errors.slice(0, 10),
+      message: summaryMsg + (errors.length ? '\n' + errors.slice(0, 5).join('\n') : '')
+    };
   } catch (err) {
     console.error('Error in importExcelActionPlans:', err);
-    return { success: false, message: 'เกิดข้อผิดพลาดในการนำเข้าข้อมูล: ' + err.message };
+    return { success: false, message: 'เกิดข้อผิดพลาดในการนำเข้าข้อมูล: ' + err.message, insertedCount: 0, skippedCount: 0, failCount: 0, errors: [err.message] };
   }
 }
 
@@ -869,11 +1080,11 @@ function sanitizeActionPlanPayload(payload) {
   const allowedFields = [
     'fiscal_year', 'project_no', 'project_code', 'project_name',
     'c_department_id', 'c_plan_id', 'c_budget_type_id', 'c_source_id',
-    'c_category_id', 'c_plan_status_id', 'workgroup', 'plan_name',
+    'c_category_id', 'c_plan_status_id', 'c_process_id', 'workgroup', 'plan_name',
     'budget_type_name', 'budget_source', 'main_activity', 'sub_activity',
     'budget_code', 'activity_code', 'responsible_person', 'approved_plan_budget',
     'approved_budget', 'spent', 'loan', 'target_months', 'target_quarter',
-    'expense_category', 'budget_details', 'target_group', 'status',
+    'operation_type', 'expense_category', 'budget_details', 'target_group', 'status',
     'created_at', 'updated_at'
   ];
 
@@ -1628,7 +1839,7 @@ function getDisbursementFilterOptions() {
 
 function saveDisbursement(payload) {
   try {
-    const { id, m_actionplan_id, document_no, disbursement_date, disbursed_amount, expense_type, expense_details, start_date, end_date, district, service_unit, edit_reason, remark } = payload;
+    const { id, m_actionplan_id, document_no, disbursement_date, disbursed_amount, expense_type, expense_details, start_date, end_date, district, service_unit, requesting_workgroup, edit_reason, remark } = payload;
     
     const amount = Number(disbursed_amount);
     if (!m_actionplan_id || isNaN(amount) || amount <= 0) {
@@ -1637,6 +1848,22 @@ function saveDisbursement(payload) {
 
     if (id && (!edit_reason || edit_reason.trim() === '')) {
       return { success: false, message: 'กรุณาระบุเหตุผลการแก้ไขการเบิกจ่าย' };
+    }
+
+    let needRecalcSpent = true;
+    let oldActionplanId = null;
+
+    if (id) {
+      const existingRows = fetchSupabase('t_disbursement?select=m_actionplan_id,disbursed_amount&id=eq.' + id) || [];
+      if (existingRows.length > 0) {
+        const oldRow = existingRows[0];
+        oldActionplanId = oldRow.m_actionplan_id;
+        const oldAmt = Number(oldRow.disbursed_amount) || 0;
+        if (Math.abs(oldAmt - amount) < 0.0001 && String(oldActionplanId) === String(m_actionplan_id)) {
+          // ยอดเงินและโครงการเดิมไม่เปลี่ยน -> ไม่ต้องคำนวณ/แก้ไขยอด spent ใน m_actionplan
+          needRecalcSpent = false;
+        }
+      }
     }
 
     const disbPayload = {
@@ -1650,6 +1877,7 @@ function saveDisbursement(payload) {
       end_date: end_date || null,
       district: district || null,
       service_unit: service_unit || null,
+      requesting_workgroup: requesting_workgroup ? String(requesting_workgroup).trim() : null,
       edit_reason: edit_reason || null,
       remark: remark || null
     };
@@ -1660,22 +1888,35 @@ function saveDisbursement(payload) {
       fetchSupabase('t_disbursement', { method: 'post', body: disbPayload });
     }
 
-    // Atomic Recalculate Total Spent for m_actionplan
-    const allDisbs = fetchSupabase('t_disbursement?select=disbursed_amount&m_actionplan_id=eq.' + m_actionplan_id);
-    let totalSpent = 0;
-    if (Array.isArray(allDisbs)) {
-      allDisbs.forEach(d => {
-        totalSpent += Number(d.disbursed_amount) || 0;
-      });
-    }
-
-    fetchSupabase('m_actionplan?id=eq.' + m_actionplan_id, {
-      method: 'patch',
-      body: { 
-        spent: totalSpent,
-        updated_at: new Date().toISOString()
+    // Atomic Recalculate Total Spent for m_actionplan (เฉพาะกรณีเพิ่มใหม่ หรือยอดเงิน/โครงการมีการเปลี่ยนแปลง)
+    if (needRecalcSpent) {
+      const allDisbs = fetchSupabase('t_disbursement?select=disbursed_amount&m_actionplan_id=eq.' + m_actionplan_id);
+      let totalSpent = 0;
+      if (Array.isArray(allDisbs)) {
+        allDisbs.forEach(d => {
+          totalSpent += Number(d.disbursed_amount) || 0;
+        });
       }
-    });
+
+      fetchSupabase('m_actionplan?id=eq.' + m_actionplan_id, {
+        method: 'patch',
+        body: { 
+          spent: totalSpent,
+          updated_at: new Date().toISOString()
+        }
+      });
+
+      // กรณีแก้ไขแล้วย้ายโครงการ ให้คำนวณยอดโครงการเดิมด้วย
+      if (oldActionplanId && String(oldActionplanId) !== String(m_actionplan_id)) {
+        const oldDisbs = fetchSupabase('t_disbursement?select=disbursed_amount&m_actionplan_id=eq.' + oldActionplanId) || [];
+        let oldTotalSpent = 0;
+        oldDisbs.forEach(d => { oldTotalSpent += Number(d.disbursed_amount) || 0; });
+        fetchSupabase('m_actionplan?id=eq.' + oldActionplanId, {
+          method: 'patch',
+          body: { spent: oldTotalSpent, updated_at: new Date().toISOString() }
+        });
+      }
+    }
 
     invalidateCache();
 
@@ -1727,7 +1968,7 @@ function deleteDisbursement(id) {
  */
 function saveLoan(payload) {
   try {
-    const { m_actionplan_id, loan_date, loan_amount, loan_type, loan_details, loan_duration_days, start_date, end_date, remark } = payload;
+    const { m_actionplan_id, loan_date, loan_amount, loan_type, loan_details, loan_duration_days, start_date, end_date, requesting_workgroup, remark } = payload;
     
     const amount = Number(loan_amount);
     if (!m_actionplan_id || isNaN(amount) || amount <= 0) {
@@ -1762,6 +2003,7 @@ function saveLoan(payload) {
       cleared_amount: 0,
       start_date: start_date || null,
       end_date: end_date || null,
+      requesting_workgroup: requesting_workgroup ? String(requesting_workgroup).trim() : null,
       remark: remark || null
     };
 
@@ -1884,6 +2126,7 @@ function clearLoan(payload) {
             disbursed_amount: spentAmt,
             expense_type: 'ล้างหนี้เงินยืม',
             expense_details: 'เบิกจ่ายล้างหนี้จริงสัญญาเงินยืมยอด ' + formatNumber(origLoanAmt) + ' บาท',
+            requesting_workgroup: loanItem.requesting_workgroup || null,
             remark: 'ล้างหนี้สัญญาเงินยืม ' + loanRefTag
           }
         });
@@ -1909,6 +2152,7 @@ function clearLoan(payload) {
           disbursed_amount: origLoanAmt,
           expense_type: 'ล้างหนี้เงินยืม',
           expense_details: 'เบิกจ่ายล้างหนี้จริงสัญญาเงินยืมยอด ' + formatNumber(origLoanAmt) + ' บาท',
+          requesting_workgroup: loanItem.requesting_workgroup || null,
           remark: 'ล้างหนี้สัญญาเงินยืม ' + loanRefTag
         }
       });
@@ -1920,6 +2164,7 @@ function clearLoan(payload) {
           disbursed_amount: diffAmt,
           expense_type: 'เบิกจ่ายงบเพิ่มจากการยืม',
           expense_details: 'เบิกจ่ายงบประมาณส่วนต่างเพิ่มเติมจากการล้างสัญญาเงินยืมยอด ' + formatNumber(origLoanAmt) + ' บาท',
+          requesting_workgroup: loanItem.requesting_workgroup || null,
           remark: 'เบิกจ่ายงบเพิ่มเติมจากการยืม ' + loanRefTag
         }
       });
@@ -2068,6 +2313,7 @@ function unlockAndEditClearedLoan(payload) {
             disbursed_amount: spentAmt,
             expense_type: 'ล้างหนี้เงินยืม',
             expense_details: 'เบิกจ่ายล้างหนี้จริงสัญญาเงินยืมยอด ' + formatNumber(origLoanAmt) + ' บาท (แก้ไขยอดคืน)',
+            requesting_workgroup: loanItem.requesting_workgroup || null,
             remark: 'ล้างหนี้สัญญาเงินยืม ' + loanRefTag
           }
         });
@@ -2092,6 +2338,7 @@ function unlockAndEditClearedLoan(payload) {
           disbursed_amount: origLoanAmt,
           expense_type: 'ล้างหนี้เงินยืม',
           expense_details: 'เบิกจ่ายล้างหนี้จริงสัญญาเงินยืมยอด ' + formatNumber(origLoanAmt) + ' บาท',
+          requesting_workgroup: loanItem.requesting_workgroup || null,
           remark: 'ล้างหนี้สัญญาเงินยืม ' + loanRefTag
         }
       });
@@ -2103,6 +2350,7 @@ function unlockAndEditClearedLoan(payload) {
           disbursed_amount: diffAmt,
           expense_type: 'เบิกจ่ายงบเพิ่มจากการยืม',
           expense_details: 'เบิกจ่ายงบประมาณส่วนต่างเพิ่มเติมจากการล้างสัญญาเงินยืมยอด ' + formatNumber(origLoanAmt) + ' บาท',
+          requesting_workgroup: loanItem.requesting_workgroup || null,
           remark: 'เบิกจ่ายงบเพิ่มเติมจากการยืม ' + loanRefTag
         }
       });
@@ -2307,6 +2555,7 @@ function getMasterLookups() {
     const docCats = getLookupTable('stg_transaction_docs_category', 'category_order.asc,sub_order');
     const planStatuses = getLookupTable('c_plan_status');
     const loanTypes = getLookupTable('c_loan_type', 'sort_order');
+    const processes = getLookupTable('c_process', 'sort_order');
 
     return {
       plans: Array.isArray(plans) ? plans : [],
@@ -2319,11 +2568,12 @@ function getMasterLookups() {
       transactionDocs: Array.isArray(docs) ? docs : [],
       docCategories: Array.isArray(docCats) ? docCats : [],
       planStatuses: Array.isArray(planStatuses) ? planStatuses : [],
-      loanTypes: Array.isArray(loanTypes) ? loanTypes : []
+      loanTypes: Array.isArray(loanTypes) ? loanTypes : [],
+      processes: Array.isArray(processes) ? processes : []
     };
   } catch (e) {
     console.error('Error in getMasterLookups:', e);
-    return { plans: [], departments: [], budgetTypes: [], categories: [], sources: [], expenseCategories: [], targetGroups: [], transactionDocs: [], docCategories: [], planStatuses: [], loanTypes: [] };
+    return { plans: [], departments: [], budgetTypes: [], categories: [], sources: [], expenseCategories: [], targetGroups: [], transactionDocs: [], docCategories: [], planStatuses: [], loanTypes: [], processes: [] };
   }
 }
 
@@ -2343,7 +2593,8 @@ function getLookupTable(tableName, defaultOrderCol) {
       'c_budget_type': ['budget_types', 'c_budget_types', 'm_budget_type', 'budget_type'],
       'c_category': ['categories', 'c_categories', 'm_category', 'category'],
       'c_source': ['sources', 'c_sources', 'm_source', 'source'],
-      'c_expense_category': ['expense_categories', 'c_expense_categories', 'm_expense_category']
+      'c_expense_category': ['expense_categories', 'c_expense_categories', 'm_expense_category'],
+      'c_process': ['processes', 'c_processes', 'm_process', 'process']
     };
 
     const alts = altNames[tableName] || [];
@@ -2364,8 +2615,14 @@ function getLookupTable(tableName, defaultOrderCol) {
 /**
  * Generic CRUD for Master Lookup Tables
  */
-function saveLookupItem(tableName, payload) {
+function saveLookupItem(tableName, payload, swapPayload) {
   try {
+    if (swapPayload && swapPayload.id) {
+      const swapId = swapPayload.id;
+      delete swapPayload.id;
+      fetchSupabase(tableName + '?id=eq.' + swapId, { method: 'patch', body: swapPayload });
+    }
+
     const isEdit = !!payload.id;
     if (isEdit) {
       const id = payload.id;
@@ -2376,7 +2633,8 @@ function saveLookupItem(tableName, payload) {
     }
 
     invalidateCache(['master_lookups_all']);
-    return { success: true, message: 'บันทึกข้อมูลเรียบร้อยแล้ว' };
+    const updatedLookups = getMasterLookups();
+    return { success: true, message: 'บันทึกข้อมูลเรียบร้อยแล้ว', lookups: updatedLookups };
   } catch (err) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
   }
@@ -2386,7 +2644,8 @@ function deleteLookupItem(tableName, id) {
   try {
     fetchSupabase(tableName + '?id=eq.' + id, { method: 'delete' });
     invalidateCache(['master_lookups_all']);
-    return { success: true, message: 'ลบข้อมูลเรียบร้อยแล้ว' };
+    const updatedLookups = getMasterLookups();
+    return { success: true, message: 'ลบข้อมูลเรียบร้อยแล้ว', lookups: updatedLookups };
   } catch (err) {
     return { success: false, message: 'ไม่สามารถลบข้อมูลได้: ' + err.message };
   }
@@ -2733,6 +2992,11 @@ function getUsersList(forceRefresh) {
 
 function saveUser(payload) {
   try {
+    const userSession = getCurrentUserSession();
+    if (userSession && userSession.user && userSession.user.role && userSession.user.role !== 'admin') {
+      return { success: false, message: 'สิทธิ์ไม่เพียงพอ: ฟังก์ชันนี้จำกัดเฉพาะผู้ดูแลระบบ (Admin) เท่านั้น' };
+    }
+
     const isEdit = !!payload.id;
     if (isEdit) {
       const id = payload.id;
@@ -2751,6 +3015,11 @@ function saveUser(payload) {
 
 function deleteUser(id) {
   try {
+    const userSession = getCurrentUserSession();
+    if (userSession && userSession.user && userSession.user.role && userSession.user.role !== 'admin') {
+      return { success: false, message: 'สิทธิ์ไม่เพียงพอ: ฟังก์ชันนี้จำกัดเฉพาะผู้ดูแลระบบ (Admin) เท่านั้น' };
+    }
+
     fetchSupabase('sys_users?id=eq.' + id, { method: 'delete' });
     invalidateCache(['sys_users_list']);
     return { success: true, message: 'ลบผู้ใช้งานสำเร็จ' };
@@ -2857,6 +3126,7 @@ function getDatabaseStats() {
       { key: 'c_source', label: 'แหล่งงบประมาณ (c_source)' },
       { key: 'c_category', label: 'หมวดหมู่โครงการ (c_category)' },
       { key: 'c_expense_category', label: 'หมวดรายจ่าย (c_expense_category)' },
+      { key: 'c_process', label: 'รูปแบบการดำเนินโครงการ (c_process)' },
       { key: 'c_target_group', label: 'กลุ่มเป้าหมาย/พื้นที่ (c_target_group)' },
       { key: 'c_loan_type', label: 'ประเภทการยืมเงิน (c_loan_type)' },
       { key: 'c_plan_status', label: 'สถานะโครงการ (c_plan_status)' },
@@ -2910,6 +3180,7 @@ function exportDatabaseBackup() {
       'c_source',
       'c_category',
       'c_expense_category',
+      'c_process',
       'c_target_group',
       'c_loan_type',
       'c_plan_status',
@@ -3284,7 +3555,9 @@ function getInitialBundleData(fiscalYear) {
       't_loan?select=*&order=loan_date.desc,created_at.desc&limit=10',
       'hospital?select=district,hospcode,hospname,hosp_type&order=hospname.asc',
       'c_target_group?select=*&order=id.asc',
-      'c_loan_type?select=*&order=sort_order.asc'
+      'c_loan_type?select=*&order=sort_order.asc',
+      'stg_transaction_docs_category?select=*&order=category_order.asc,sub_order.asc',
+      'c_process?select=*&order=sort_order.asc'
     ];
 
     const requests = endpoints.map(function(ep) {
@@ -3355,7 +3628,9 @@ function getInitialBundleData(fiscalYear) {
       planStatuses: safeParse(responses[8]),
       hospitals: safeParse(responses[12]),
       targetGroups: safeParse(responses[13]),
-      loanTypes: safeParse(responses[14])
+      loanTypes: safeParse(responses[14]),
+      docCategories: safeParse(responses[15]),
+      processes: safeParse(responses[16])
     };
 
     // Build 5 Recent Transactions from t_allocate, t_disbursement, t_loan
@@ -3535,7 +3810,7 @@ function getInitialBundleData(fiscalYear) {
  */
 function getLoanTransactionsList(fiscalYear) {
   try {
-    const loansData = fetchSupabase('t_loan?select=*&order=loan_date.desc,created_at.desc') || [];
+    const loansData = fetchSupabase('t_loan?select=*&order=created_at.desc,loan_date.desc') || [];
     const loans = Array.isArray(loansData) ? loansData : [];
 
     let plans = [];
@@ -3570,5 +3845,154 @@ function getLoanTransactionsList(fiscalYear) {
   } catch (err) {
     console.error('Error in getLoanTransactionsList:', err);
     return { success: false, data: [], message: err.message };
+  }
+}
+
+/**
+ * สรุปรายงานการใช้จ่ายงบไปราชการของบุคลากรในสังกัด (งบส่วนกลาง 300,000 บาท) แยกรายกลุ่มงาน
+ * ใช้สำหรับรายงานเชิงยุทธศาสตร์ในหน้า Executive Summary
+ */
+function getSharedTravelPoolSummary(fiscalYear) {
+  try {
+    const targetFY = fiscalYear || getFiscalYear();
+    let planUrl = 'm_actionplan?select=id,fiscal_year,project_name,main_activity,sub_activity,workgroup,approved_budget,spent,loan';
+    if (targetFY && targetFY !== 'all') {
+      planUrl += '&fiscal_year=eq.' + encodeURIComponent(targetFY);
+    }
+    const allPlans = fetchSupabase(planUrl) || [];
+    const targetPlans = allPlans.filter(p => {
+      const proj = String(p.project_name || '').trim();
+      const act = String(p.main_activity || '').trim();
+      return proj.includes('พัฒนาและเพิ่มพูนทักษะบุคลากรตามสมรรถนะ') && act.includes('การไปราชการของบุคลากรในสังกัด');
+    });
+
+    if (targetPlans.length === 0) {
+      return {
+        success: true,
+        found: false,
+        data: {
+          projectName: 'โครงการพัฒนาและเพิ่มพูนทักษะบุคลากรตามสมรรถนะ',
+          activityName: '4. การไปราชการของบุคลากรในสังกัด',
+          approvedBudget: 0,
+          totalSpent: 0,
+          totalLoan: 0,
+          balance: 0,
+          pctUsed: 0,
+          unassignedCount: 0,
+          unassignedAmount: 0,
+          workgroups: []
+        }
+      };
+    }
+
+    const planIds = targetPlans.map(p => p.id);
+    const idListParam = planIds.map(id => encodeURIComponent(id)).join(',');
+
+    let approvedBudget = 0;
+    let totalSpentPlan = 0;
+    let totalLoanPlan = 0;
+    targetPlans.forEach(p => {
+      approvedBudget += Number(p.approved_budget) || 0;
+      totalSpentPlan += Number(p.spent) || 0;
+      totalLoanPlan += Number(p.loan) || 0;
+    });
+
+    const disbs = fetchSupabase('t_disbursement?select=id,m_actionplan_id,document_no,disbursement_date,disbursed_amount,requesting_workgroup,expense_details&m_actionplan_id=in.(' + idListParam + ')') || [];
+    const loans = fetchSupabase('t_loan?select=id,m_actionplan_id,loan_date,loan_amount,cleared_amount,clearing_status,requesting_workgroup,loan_details&m_actionplan_id=in.(' + idListParam + ')') || [];
+
+    const wgMap = {};
+    const UNASSIGNED_KEY = '__UNASSIGNED__';
+    let unassignedCount = 0;
+    let unassignedAmount = 0;
+
+    disbs.forEach(d => {
+      const amt = Number(d.disbursed_amount) || 0;
+      const wg = (d.requesting_workgroup && String(d.requesting_workgroup).trim()) ? String(d.requesting_workgroup).trim() : UNASSIGNED_KEY;
+      if (wg === UNASSIGNED_KEY) {
+        unassignedCount += 1;
+        unassignedAmount += amt;
+      }
+      if (!wgMap[wg]) {
+        wgMap[wg] = {
+          workgroup: wg === UNASSIGNED_KEY ? 'ยังไม่ระบุกลุ่มงาน' : wg,
+          isUnassigned: wg === UNASSIGNED_KEY,
+          disbCount: 0,
+          disbAmount: 0,
+          loanCount: 0,
+          loanAmount: 0,
+          totalUsed: 0,
+          pctOfPool: 0
+        };
+      }
+      wgMap[wg].disbCount += 1;
+      wgMap[wg].disbAmount += amt;
+      wgMap[wg].totalUsed += amt;
+    });
+
+    loans.forEach(l => {
+      if (l.clearing_status === 'ล้างหนี้แล้ว') return;
+      const pendingAmt = Math.max(0, (Number(l.loan_amount) || 0) - (Number(l.cleared_amount) || 0));
+      if (pendingAmt <= 0) return;
+      const wg = (l.requesting_workgroup && String(l.requesting_workgroup).trim()) ? String(l.requesting_workgroup).trim() : UNASSIGNED_KEY;
+      if (wg === UNASSIGNED_KEY) {
+        unassignedCount += 1;
+        unassignedAmount += pendingAmt;
+      }
+      if (!wgMap[wg]) {
+        wgMap[wg] = {
+          workgroup: wg === UNASSIGNED_KEY ? 'ยังไม่ระบุกลุ่มงาน' : wg,
+          isUnassigned: wg === UNASSIGNED_KEY,
+          disbCount: 0,
+          disbAmount: 0,
+          loanCount: 0,
+          loanAmount: 0,
+          totalUsed: 0,
+          pctOfPool: 0
+        };
+      }
+      wgMap[wg].loanCount += 1;
+      wgMap[wg].loanAmount += pendingAmt;
+      wgMap[wg].totalUsed += pendingAmt;
+    });
+
+    const assignedList = [];
+    let unassignedItem = null;
+    Object.keys(wgMap).forEach(k => {
+      const item = wgMap[k];
+      item.pctOfPool = approvedBudget > 0 ? (item.totalUsed / approvedBudget) * 100 : 0;
+      if (item.isUnassigned) {
+        unassignedItem = item;
+      } else {
+        assignedList.push(item);
+      }
+    });
+
+    assignedList.sort((a, b) => b.totalUsed - a.totalUsed);
+    if (unassignedItem) assignedList.push(unassignedItem);
+
+    const balance = approvedBudget - totalSpentPlan - totalLoanPlan;
+    const pctUsed = approvedBudget > 0 ? ((totalSpentPlan + totalLoanPlan) / approvedBudget) * 100 : 0;
+
+    return {
+      success: true,
+      found: true,
+      data: {
+        planIds: planIds,
+        projectName: targetPlans[0].project_name || 'โครงการพัฒนาและเพิ่มพูนทักษะบุคลากรตามสมรรถนะ',
+        activityName: targetPlans[0].main_activity || '4. การไปราชการของบุคลากรในสังกัด',
+        approvedBudget: approvedBudget,
+        totalSpent: totalSpentPlan,
+        totalLoan: totalLoanPlan,
+        balance: balance,
+        pctUsed: pctUsed,
+        totalTxCount: disbs.length + loans.filter(l => l.clearing_status !== 'ล้างหนี้แล้ว').length,
+        unassignedCount: unassignedCount,
+        unassignedAmount: unassignedAmount,
+        workgroups: assignedList
+      }
+    };
+  } catch (err) {
+    console.error('Error in getSharedTravelPoolSummary:', err);
+    return { success: false, found: false, message: err.message };
   }
 }

@@ -8,7 +8,7 @@ console.log('[BMD] Script loaded. Build: 2026-08-15T18:10 v3-safe-bootstrap-debu
 // Global Fiscal Year Calculator (1 ต.ค. - 30 ก.ย.)
 function getCurrentFiscalYear(dateObj) {
   const d = dateObj ? new Date(dateObj) : new Date();
-  if (isNaN(d.getTime())) return 2569;
+  if (isNaN(d.getTime())) return 2570;
   const month = d.getMonth() + 1; // 1 - 12
   let yearBE = d.getFullYear() + 543;
   if (month >= 10) {
@@ -196,16 +196,26 @@ function toggleDocAccordion(id) {
 }
 
 function navigateTo(tabName) {
-  // Auth Check for Admin/Settings/Database tabs
-  if ((tabName === 'admin' || tabName === 'settings' || tabName === 'database') && (!state.currentUser || (state.currentUser.role !== 'admin' && state.currentUser.role !== 'editor'))) {
-    showNotification('warning', 'จำเป็นต้องเข้าสู่ระบบสำหรับสิทธิ์ Admin / Editor ก่อนเข้าถึงหน้านี้');
-    openLoginModal();
-    return;
+  // Auth Check for Admin-only tabs (Admin Panel, Master Data Settings, Database Backup/Restore)
+  if (tabName === 'admin' || tabName === 'settings' || tabName === 'database') {
+    if (!state.currentUser) {
+      showNotification('warning', 'จำเป็นต้องเข้าสู่ระบบสำหรับสิทธิ์ผู้ดูแลระบบ (Admin) ก่อนเข้าถึงหน้านี้');
+      openLoginModal();
+      return;
+    }
+    if (state.currentUser.role !== 'admin') {
+      showNotification('warning', 'เมนูนี้จำกัดการเข้าถึงเฉพาะผู้ดูแลระบบ (Admin) เท่านั้น');
+      return;
+    }
   }
 
-  if (tabName === 'database' && (!state.currentUser || state.currentUser.role !== 'admin')) {
-    showNotification('warning', 'เมนูสำรองและกู้คืนฐานข้อมูล จำกัดเฉพาะผู้ดูแลระบบ (Admin) เท่านั้น');
-    return;
+  // Auth Check for Plan Manage (Admin & Editor)
+  if (tabName === 'plan_manage') {
+    if (!state.currentUser || (state.currentUser.role !== 'admin' && state.currentUser.role !== 'editor')) {
+      showNotification('warning', 'จำเป็นต้องเข้าสู่ระบบสำหรับสิทธิ์ Admin / Editor ก่อนเข้าถึงหน้านี้');
+      openLoginModal();
+      return;
+    }
   }
 
   state.activeTab = tabName;
@@ -810,10 +820,18 @@ function renderRecentTransactionRows(transactions) {
     }
 
     const topBadgesContainer = badgesHtml ? `<div class="flex items-center gap-1.5 flex-wrap mb-1">${badgesHtml}</div>` : '';
+    const recDateDisplay = formatDateThai(t.created_at || t.date);
+    const recTimeDisplay = t.created_at ? formatTimeThai(t.created_at) : '';
+    const refDateLabel = t.type === 'เงินยืม' ? 'สัญญา' : 'ลงวันที่';
+    const refDateSub = t.date ? `<div class="text-[10px] text-slate-400 font-normal mt-0.5">${refDateLabel}: ${formatDateThai(t.date)}</div>` : '';
 
     return `
       <tr class="hover:bg-slate-50 transition">
-        <td class="py-3 px-3.5 font-body text-xs text-slate-600 whitespace-nowrap align-top">${formatDateThai(t.date || t.created_at)}</td>
+        <td class="py-3 px-3.5 font-body text-xs text-slate-700 font-semibold whitespace-nowrap align-top">
+          <div>${recDateDisplay}</div>
+          ${recTimeDisplay ? `<div class="text-[10px] text-slate-400 font-normal">${recTimeDisplay}</div>` : ''}
+          ${refDateSub}
+        </td>
         <td class="py-3 px-2 text-center align-top whitespace-nowrap w-20">
           <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-menu font-bold shadow-2xs whitespace-nowrap ${badgeBg}">
             ${t.type}
@@ -854,32 +872,28 @@ function renderSearchPage(container) {
 
   const f = state.searchState.filters;
 
-  let tableContentHtml = '';
+  let cardsContentHtml = '';
   if (!hasSearched) {
-    tableContentHtml = `
-      <tr class="hover:bg-slate-50 transition">
-        <td colspan="7" class="py-12 text-center text-slate-400 font-body">
-          <div class="space-y-3 max-w-md mx-auto">
-            <div class="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center mx-auto text-emerald-600 shadow-2xs border border-emerald-100">
-              <i class="fa-solid fa-filter text-xl"></i>
-            </div>
-            <p class="font-bold text-slate-700 text-sm">กรุณาเลือกเงื่อนไขในตัวกรอง แล้วกดปุ่ม "ค้นหา"</p>
-            <p class="text-xs text-slate-400 font-menu">เลือกปีงบประมาณ, กลุ่มงาน, ประเภทงบประมาณ หรือพิมพ์คำค้นหา แล้วคลิกปุ่มค้นหาเพื่อแสดงรายการโครงการ</p>
+    cardsContentHtml = `
+      <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 font-body shadow-2xs">
+        <div class="space-y-3 max-w-md mx-auto">
+          <div class="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center mx-auto text-emerald-600 shadow-2xs border border-emerald-100">
+            <i class="fa-solid fa-filter text-xl"></i>
           </div>
-        </td>
-      </tr>
+          <p class="font-bold text-slate-700 text-sm">กรุณาเลือกเงื่อนไขในตัวกรอง แล้วกดปุ่ม "ค้นหา"</p>
+          <p class="text-xs text-slate-400 font-menu">เลือกปีงบประมาณ, กลุ่มงาน, ประเภทงบประมาณ หรือพิมพ์คำค้นหา แล้วคลิกปุ่มค้นหาเพื่อแสดงรายการโครงการ</p>
+        </div>
+      </div>
     `;
   } else if (plansToDisplay.length === 0) {
-    tableContentHtml = `
-      <tr class="hover:bg-slate-50 transition">
-        <td colspan="7" class="py-10 text-center text-slate-400 font-body">
-          <i class="fa-solid fa-folder-open text-3xl text-slate-300 mb-2"></i>
-          <p class="font-semibold text-slate-600 text-xs">ไม่พบข้อมูลโครงการที่ตรงกับเงื่อนไขที่ระบุ</p>
-        </td>
-      </tr>
+    cardsContentHtml = `
+      <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 font-body shadow-2xs">
+        <i class="fa-solid fa-folder-open text-3xl text-slate-300 mb-2"></i>
+        <p class="font-semibold text-slate-600 text-xs">ไม่พบข้อมูลโครงการที่ตรงกับเงื่อนไขที่ระบุ</p>
+      </div>
     `;
   } else {
-    tableContentHtml = renderSearchTreeTableRows(plansToDisplay);
+    cardsContentHtml = renderSearchProjectCards(plansToDisplay);
   }
 
   container.innerHTML = `
@@ -918,8 +932,8 @@ function renderSearchPage(container) {
             <div>
               <label class="block text-[11px] font-menu text-emerald-800 mb-1 font-bold"><i class="fa-solid fa-calendar-days text-emerald-600 mr-1"></i>ปีงบประมาณ</label>
               <select id="filter-fy" class="w-full border border-emerald-300 bg-emerald-50/60 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none font-bold text-emerald-900 shadow-2xs">
-                <option value="2569" ${state.currentFiscalYear == 2569 ? 'selected' : ''}>2569 ${getCurrentFiscalYear() == 2569 ? '(ปีปัจจุบัน)' : ''}</option>
                 <option value="2570" ${state.currentFiscalYear == 2570 ? 'selected' : ''}>2570 ${getCurrentFiscalYear() == 2570 ? '(ปีปัจจุบัน)' : ''}</option>
+                <option value="2569" ${state.currentFiscalYear == 2569 ? 'selected' : ''}>2569 ${getCurrentFiscalYear() == 2569 ? '(ปีปัจจุบัน)' : ''}</option>
                 <option value="2571" ${state.currentFiscalYear == 2571 ? 'selected' : ''}>2571 ${getCurrentFiscalYear() == 2571 ? '(ปีปัจจุบัน)' : ''}</option>
                 <option value="2572" ${state.currentFiscalYear == 2572 ? 'selected' : ''}>2572 ${getCurrentFiscalYear() == 2572 ? '(ปีปัจจุบัน)' : ''}</option>
                 <option value="all" ${state.currentFiscalYear == 'all' ? 'selected' : ''}>-- ทุกปีงบประมาณ --</option>
@@ -983,26 +997,25 @@ function renderSearchPage(container) {
         </div>
       </div>
 
-      <!-- Expandable Hierarchical Data Table -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left font-table text-xs border-collapse">
-            <thead>
-              <tr class="bg-slate-800 text-white text-[11px]">
-                <th class="py-3 px-3 w-8 text-center">#</th>
-                <th class="py-3 px-3 w-36">กลุ่มงาน</th>
-                <th class="py-3 px-3">รายละเอียดโครงการ / กิจกรรม</th>
-                <th class="py-3 px-3 text-right w-28">จัดสรร</th>
-                <th class="py-3 px-3 text-right w-28">เบิกจ่าย</th>
-                <th class="py-3 px-3 text-right w-28">คงเหลือ</th>
-                <th class="py-3 px-3 text-center w-28">จัดการ</th>
-              </tr>
-            </thead>
-            <tbody id="tbl-body-search" class="divide-y divide-slate-200">
-              ${tableContentHtml}
-            </tbody>
-          </table>
+      <!-- Expandable Hierarchical Projects Section -->
+      ${hasSearched && plansToDisplay.length > 0 ? `
+        <div class="flex items-center justify-between gap-3 px-1">
+          <div class="text-xs font-menu text-slate-500">
+            พบข้อมูลโครงการทั้งหมด <span class="font-bold text-slate-800">${searchStats.projectCount}</span> โครงการ
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="expandAllSearchProjects()" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-menu font-medium flex items-center gap-1 transition shadow-2xs cursor-pointer">
+              <i class="fa-solid fa-angles-down text-[10px]"></i> ขยายทั้งหมด
+            </button>
+            <button onclick="collapseAllSearchProjects()" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200 text-xs font-menu font-medium flex items-center gap-1 transition shadow-2xs cursor-pointer">
+              <i class="fa-solid fa-angles-up text-[10px]"></i> ย่อทั้งหมด
+            </button>
+          </div>
         </div>
+      ` : ''}
+
+      <div id="search-cards-container">
+        ${cardsContentHtml}
       </div>
     </div>
   `;
@@ -1015,60 +1028,147 @@ function renderSearchPage(container) {
   renderSearchFilterBadges();
 }
 
-function renderSearchTreeTableRows(plans) {
-  if (!plans.length) {
-    return `<tr><td colspan="7" class="py-8 text-center text-slate-400 font-body text-xs">ไม่พบข้อมูลโครงการตามเงื่อนไขที่ค้นหา</td></tr>`;
+function renderSearchProjectCards(plans) {
+  if (!plans || !plans.length) {
+    return `
+      <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-400 font-body text-xs shadow-2xs">
+        <i class="fa-solid fa-folder-open text-3xl text-slate-300 mb-2"></i>
+        <p class="font-semibold text-slate-600">ไม่พบข้อมูลโครงการตามเงื่อนไขที่ค้นหา</p>
+      </div>
+    `;
   }
 
-  return plans.map((p, idx) => {
-    const alloc = Number(p.approved_budget) || 0;
-    const spent = Number(p.spent) || 0;
-    const loan = Number(p.loan) || 0;
-    const bal = alloc - spent - loan;
-    const code = p.project_code || ('P-2570-' + (idx + 1).toString().padStart(4, '0'));
+  const grouped = groupPlansByProject(plans);
+  state.searchState.expandedProjectKeys = state.searchState.expandedProjectKeys || {};
+
+  return grouped.map((proj, idx) => {
+    const isExpanded = !!state.searchState.expandedProjectKeys[proj.key];
+    const actCount = proj.activities ? proj.activities.length : 0;
+    const firstAct = (proj.activities && proj.activities[0]) || {};
 
     return `
-      <tr class="hover:bg-slate-50 transition">
-        <td class="py-2.5 px-3 text-center font-mono text-xs text-slate-500">${idx + 1}</td>
-        <td class="py-2.5 px-3 font-body text-xs font-semibold text-slate-700">${escapeHtml(p.workgroup || '-')}</td>
-        <td class="py-2.5 px-3 space-y-1">
-          <div class="flex items-center gap-2 flex-wrap">
-            ${p.project_no ? `<span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-blue-100 text-blue-800 border border-blue-200 shadow-2xs">ลำดับที่ ${escapeHtml(p.project_no)}</span>` : ''}
-            <span class="font-body font-bold text-slate-800 text-xs">${escapeHtml(p.project_name || '-')}</span>
-          </div>
-          ${p.main_activity ? `
-            <div class="text-[11px] font-body text-slate-700 bg-emerald-50/90 px-2.5 py-1 rounded-lg border border-emerald-200/60 flex items-start gap-1">
-              <span class="font-bold text-emerald-800 whitespace-nowrap"><i class="fa-solid fa-layer-group text-[10px] mr-1 text-emerald-600"></i>กิจกรรมหลัก:</span>
-              <span>${escapeHtml(p.main_activity)}</span>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden transition-all hover:shadow-xs mb-3.5">
+        <!-- Project Card Header -->
+        <div class="p-3.5 bg-slate-50/70 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 cursor-pointer select-none" onclick="toggleSearchProjectCollapse('${escapeHtml(proj.key)}')">
+          <!-- Left: Badges & Project Name -->
+          <div class="space-y-1.5 flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-200 text-slate-700">#${idx + 1}</span>
+              ${proj.project_no ? `<span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-blue-100 text-blue-800 border border-blue-200 shadow-2xs">ลำดับที่ ${escapeHtml(proj.project_no)}</span>` : ''}
+              <span class="px-2 py-0.5 rounded text-[10px] font-menu font-semibold bg-emerald-100/80 text-emerald-800 border border-emerald-200">
+                <i class="fa-solid fa-building text-[9px] mr-1"></i>${escapeHtml(proj.workgroup || '-')}
+              </span>
+              ${(() => {
+                const bTypes = Array.from(proj.budget_types || []);
+                if (!bTypes.length && proj.budget_type_name) bTypes.push(proj.budget_type_name);
+                return bTypes.map(bt => {
+                  let cls = 'bg-purple-50 text-purple-700 border-purple-200';
+                  if (bt === 'ไม่ใช้งบประมาณ') cls = 'bg-slate-100 text-slate-600 border-slate-200';
+                  else if (bt.includes('เงินนอก')) cls = 'bg-blue-50 text-blue-700 border-blue-200';
+                  return `<span class="px-2 py-0.5 rounded text-[10px] font-menu font-semibold border ${cls}">${escapeHtml(bt)}</span>`;
+                }).join('');
+              })()}
+              ${(() => {
+                const bSources = Array.from(proj.budget_sources || []);
+                if (!bSources.length && proj.budget_source) bSources.push(proj.budget_source);
+                return bSources.map(bs => {
+                  let cls = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                  if (bs === 'ไม่ใช้งบประมาณ') cls = 'bg-slate-100 text-slate-600 border-slate-200';
+                  else if (bs.includes('บำรุง') || bs.includes('รายได้')) cls = 'bg-teal-50 text-teal-800 border-teal-200';
+                  return `<span class="px-2 py-0.5 rounded text-[10px] font-menu font-semibold border ${cls}"><i class="fa-solid fa-coins text-[9px] mr-1 text-emerald-600"></i>${escapeHtml(bs)}</span>`;
+                }).join('');
+              })()}
+              ${renderCodeBadgesHTML(proj.budget_codes, proj.activity_codes)}
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-menu font-bold bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1">
+                <i class="fa-solid fa-layer-group text-[9px] text-emerald-600"></i> ${actCount} กิจกรรม
+              </span>
             </div>
-          ` : ''}
-          ${p.sub_activity ? `
-            <div class="text-[11px] font-body text-slate-600 bg-blue-50/70 px-2.5 py-1 rounded-lg border border-blue-200/50 flex items-start gap-1 pl-4">
-              <span class="font-bold text-blue-700 whitespace-nowrap"><i class="fa-solid fa-bars-staggered text-[10px] mr-1 text-blue-500"></i>กิจกรรมย่อย:</span>
-              <span>${escapeHtml(p.sub_activity)}</span>
-            </div>
-          ` : ''}
-        </td>
-        <td class="py-2.5 px-3 text-right font-dashboard-num text-xs font-bold text-slate-800">${formatNum(alloc)}</td>
-        <td class="py-2.5 px-3 text-right font-dashboard-num text-xs font-bold text-blue-600">${formatNum(spent)}</td>
-        <td class="py-2.5 px-3 text-right font-dashboard-num text-xs font-bold text-emerald-700">${formatNum(bal)}</td>
-        <td class="py-2.5 px-3 text-center">
-          <div class="flex items-center justify-center gap-1">
-            <button onclick="openDisbursementModal('${p.id}')" title="บันทึกเบิกจ่าย" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs transition">
-              <i class="fa-solid fa-money-bill-wave"></i>
-            </button>
-            <button onclick="openLoanModal('${p.id}')" title="ยืมเงิน" class="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs transition">
-              <i class="fa-solid fa-hand-holding-dollar"></i>
-            </button>
-            <button onclick="openRefundModal('${p.id}')" title="ส่งคืนงบ" class="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs transition">
-              <i class="fa-solid fa-arrow-rotate-left"></i>
-            </button>
+            <h3 class="font-heading font-bold text-slate-800 text-sm leading-snug hover:text-emerald-700 transition">
+              ${escapeHtml(proj.project_name || '-')}
+            </h3>
           </div>
-        </td>
-      </tr>
+
+          <!-- Right: 4 Financial Stats & Print Cover Button (General User Friendly) -->
+          <div class="flex flex-wrap items-center gap-3 self-end xl:self-center" onclick="event.stopPropagation()">
+            <!-- 4 Mini Financial Stats Boxes -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-right">
+              <div class="bg-emerald-50/70 border border-emerald-100 px-2.5 py-1 rounded-xl min-w-[95px]">
+                <div class="text-[9px] font-menu text-emerald-700 font-semibold">จัดสรร</div>
+                <div class="font-dashboard-num font-bold text-emerald-800 text-xs">${formatNum(proj.total_alloc)}</div>
+              </div>
+              <div class="bg-red-50/70 border border-red-100 px-2.5 py-1 rounded-xl min-w-[95px]">
+                <div class="text-[9px] font-menu text-red-600 font-semibold">เบิกจ่าย</div>
+                <div class="font-dashboard-num font-bold text-red-700 text-xs">${formatNum(proj.total_spent)}</div>
+              </div>
+              <div class="bg-amber-50/70 border border-amber-100 px-2.5 py-1 rounded-xl min-w-[95px]">
+                <div class="text-[9px] font-menu text-amber-700 font-semibold">เงินยืม</div>
+                <div class="font-dashboard-num font-bold text-amber-800 text-xs">${formatNum(proj.total_loan)}</div>
+              </div>
+              <div class="bg-blue-50/70 border border-blue-100 px-2.5 py-1 rounded-xl min-w-[95px]">
+                <div class="text-[9px] font-menu text-blue-700 font-semibold">คงเหลือ</div>
+                <div class="font-dashboard-num font-bold text-blue-800 text-xs">${formatNum(proj.total_bal)}</div>
+              </div>
+            </div>
+
+            <!-- Action Buttons: Print Cover Sheet & Chevron Toggle Only (NO transaction buttons) -->
+            <div class="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+              ${firstAct.id ? `
+                <button onclick="openCoverSheetModal('${firstAct.id}')" title="พิมพ์ใบปะหน้าเบิกเงิน / สัญญายืมเงิน" class="px-2.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-menu font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer">
+                  <i class="fa-solid fa-file-invoice text-xs"></i> <span>พิมพ์ใบปะหน้า</span>
+                </button>
+              ` : ''}
+              <button onclick="toggleSearchProjectCollapse('${escapeHtml(proj.key)}')" title="${isExpanded ? 'ย่อกิจกรรม' : 'ขยายดูกิจกรรมหลัก/ย่อย'}" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition shadow-2xs cursor-pointer">
+                <i class="fa-solid ${isExpanded ? 'fa-chevron-up text-emerald-600' : 'fa-chevron-down text-slate-500'} text-xs"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Expanded Section (Inside Activity Table grouped by Main Activities with isReadOnly = true) -->
+        ${isExpanded ? `
+          <div class="bg-slate-50/90 border-t border-slate-200 p-4 space-y-3">
+            ${renderProjectActivitiesTree(proj, true)}
+          </div>
+        ` : ''}
+      </div>
     `;
   }).join('');
 }
+
+function toggleSearchProjectCollapse(key) {
+  state.searchState.expandedProjectKeys = state.searchState.expandedProjectKeys || {};
+  state.searchState.expandedProjectKeys[key] = !state.searchState.expandedProjectKeys[key];
+  const container = document.getElementById('search-cards-container');
+  if (container) {
+    const plansToDisplay = state.searchState.hasSearched ? (state.filteredPlans || []) : [];
+    container.innerHTML = renderSearchProjectCards(plansToDisplay);
+  }
+}
+window.toggleSearchProjectCollapse = toggleSearchProjectCollapse;
+
+function expandAllSearchProjects() {
+  state.searchState.expandedProjectKeys = state.searchState.expandedProjectKeys || {};
+  const plansToDisplay = state.searchState.hasSearched ? (state.filteredPlans || []) : [];
+  const grouped = groupPlansByProject(plansToDisplay);
+  grouped.forEach(g => {
+    state.searchState.expandedProjectKeys[g.key] = true;
+  });
+  const container = document.getElementById('search-cards-container');
+  if (container) {
+    container.innerHTML = renderSearchProjectCards(plansToDisplay);
+  }
+}
+window.expandAllSearchProjects = expandAllSearchProjects;
+
+function collapseAllSearchProjects() {
+  state.searchState.expandedProjectKeys = {};
+  const container = document.getElementById('search-cards-container');
+  if (container) {
+    const plansToDisplay = state.searchState.hasSearched ? (state.filteredPlans || []) : [];
+    container.innerHTML = renderSearchProjectCards(plansToDisplay);
+  }
+}
+window.collapseAllSearchProjects = collapseAllSearchProjects;
 
 function onSearchFiscalYearChange(val) {
   state.currentFiscalYear = val === 'all' ? 'all' : Number(val);
@@ -1132,6 +1232,7 @@ function applyFilters() {
 
   state.searchState.filters = { workgroup: wg, budget_type: type, budget_source: src, keyword: kw };
   state.searchState.hasSearched = true;
+  state.searchState.expandedProjectKeys = {}; // ค่า default ให้ย่อกิจกรรมหลัก/ย่อยไว้ก่อนเมื่อกดค้นหา
 
   // หากปีงบประมาณเปลี่ยนไป ค่อยทำการดึงข้อมูลใหม่จากฐานข้อมูล
   if (state.currentFiscalYear !== newFy) {
@@ -1151,6 +1252,8 @@ function applyFilters() {
                       (item.main_activity && item.main_activity.toLowerCase().includes(kw)) ||
                       (item.sub_activity && item.sub_activity.toLowerCase().includes(kw)) ||
                       (item.project_code && item.project_code.toLowerCase().includes(kw)) ||
+                      (item.budget_code && item.budget_code.toLowerCase().includes(kw)) ||
+                      (item.activity_code && item.activity_code.toLowerCase().includes(kw)) ||
                       (item.project_no && String(item.project_no).toLowerCase().includes(kw)) ||
                       (item.responsible_person && item.responsible_person.toLowerCase().includes(kw));
       if (!matchKw) match = false;
@@ -1178,6 +1281,7 @@ function resetFilters() {
 
   state.searchState.filters = { workgroup: '', budget_type: '', budget_source: '', keyword: '' };
   state.searchState.hasSearched = false;
+  state.searchState.expandedProjectKeys = {};
   state.filteredPlans = [];
 
   renderSearchFilterBadges();
@@ -1633,6 +1737,185 @@ function renderExecutiveSummaryPage(container) {
   setTimeout(() => {
     renderExecutiveCharts(displayCats, totalSpent, totalBal);
   }, 100);
+
+  // -------------------------------------------------------------
+  // มิติที่ 5: รายงานวิเคราะห์การใช้จ่ายงบไปราชการส่วนกลาง (วงเงิน 300,000 บาท) แยกรายกลุ่มงาน
+  // -------------------------------------------------------------
+  loadExecutiveSharedTravelPool();
+}
+
+function loadExecutiveSharedTravelPool() {
+  const box = document.getElementById('exec-travel-pool-container');
+  if (!box) return;
+
+  const fy = state.fiscalYear || '2570';
+  google.script.run
+    .withSuccessHandler((res) => {
+      renderExecutiveSharedTravelPool(res);
+    })
+    .withFailureHandler((err) => {
+      const targetBox = document.getElementById('exec-travel-pool-container');
+      if (targetBox) {
+        targetBox.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">โหลดข้อมูลสรุปงบไปราชการไม่สำเร็จ: ${escapeHtml(err.message || err)}</div>`;
+      }
+    })
+    .getSharedTravelPoolSummary(fy);
+}
+
+function renderExecutiveSharedTravelPool(res) {
+  const box = document.getElementById('exec-travel-pool-container');
+  if (!box) return;
+
+  if (!res || !res.success || !res.found) {
+    box.innerHTML = `
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-slate-500 text-xs text-center">
+        ไม่พบข้อมูลกิจกรรม "4. การไปราชการของบุคลากรในสังกัด" ในปีงบประมาณนี้
+      </div>
+    `;
+    return;
+  }
+
+  const d = res.data || {};
+  const alloc = Number(d.approvedBudget) || 0;
+  const spent = Number(d.totalSpent) || 0;
+  const loan = Number(d.totalLoan) || 0;
+  const bal = Number(d.balance) || 0;
+  const pctUsed = Number(d.pctUsed) || 0;
+  const wgs = Array.isArray(d.workgroups) ? d.workgroups : [];
+  const assignedWgs = wgs.filter(w => !w.isUnassigned);
+  const topWg = assignedWgs.length > 0 ? assignedWgs[0] : null;
+  const minWg = assignedWgs.length > 1 ? assignedWgs[assignedWgs.length - 1] : null;
+  const maxVal = assignedWgs.length > 0 ? Math.max(...assignedWgs.map(w => w.totalUsed), 1) : 1;
+
+  const unassignedBanner = (d.unassignedCount > 0) ? `
+    <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-triangle-exclamation text-amber-600 text-sm"></i>
+        <span>พบรายการเบิกจ่าย/ยืมเงินที่ <strong>ยังไม่ระบุกลุ่มงานผู้เบิก จำนวน ${d.unassignedCount} รายการ</strong> (รวม ${formatNum(d.unassignedAmount)} บาท) — สามารถเข้าไปกดแก้ไขเพื่อระบุกลุ่มงานย้อนหลังได้โดยไม่กระทบยอดเงิน</span>
+      </div>
+      <button onclick="navigateTo('disbursement')" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-menu font-bold text-[11px] transition cursor-pointer">
+        <i class="fa-solid fa-pen-to-square mr-1"></i> ไปหน้าเบิกจ่ายเพื่อระบุกลุ่มงาน
+      </button>
+    </div>
+  ` : '';
+
+  const highlightCards = (topWg) ? `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+      <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-3.5 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[10px] font-menu font-bold text-rose-700 uppercase tracking-wide">
+            <i class="fa-solid fa-arrow-trend-up mr-1"></i> กลุ่มงานที่ใช้จ่ายสูงสุด (อันดับ 1)
+          </div>
+          <div class="text-sm font-heading font-bold text-slate-800 mt-1">${escapeHtml(topWg.workgroup)}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${topWg.disbCount + topWg.loanCount} รายการ | คิดเป็น ${topWg.pctOfPool.toFixed(2)}% ของวงเงินรวม</div>
+        </div>
+        <div class="text-right flex-shrink-0">
+          <div class="text-base font-extrabold font-dashboard-num text-rose-700">${formatNum(topWg.totalUsed)} ฿</div>
+        </div>
+      </div>
+      <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[10px] font-menu font-bold text-emerald-700 uppercase tracking-wide">
+            <i class="fa-solid fa-arrow-trend-down mr-1"></i> กลุ่มงานที่ใช้จ่ายน้อยที่สุด (ที่มีการเบิกจ่าย)
+          </div>
+          <div class="text-sm font-heading font-bold text-slate-800 mt-1">${minWg ? escapeHtml(minWg.workgroup) : '-'}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${minWg ? `${minWg.disbCount + minWg.loanCount} รายการ | คิดเป็น ${minWg.pctOfPool.toFixed(2)}% ของวงเงินรวม` : 'ยังไม่มีกลุ่มงานเปรียบเทียบมากกว่า 1 กลุ่มงาน'}</div>
+        </div>
+        <div class="text-right flex-shrink-0">
+          <div class="text-base font-extrabold font-dashboard-num text-emerald-700">${minWg ? formatNum(minWg.totalUsed) + ' ฿' : '-'}</div>
+        </div>
+      </div>
+    </div>
+  ` : '';
+
+  const rowsHtml = wgs.length === 0
+    ? `<tr><td colspan="7" class="py-6 text-center text-slate-400">ยังไม่มีรายการเบิกจ่ายหรือยืมเงินในกิจกรรมนี้</td></tr>`
+    : wgs.map((w, idx) => {
+        const barWidth = w.isUnassigned ? 0 : Math.min(100, (w.totalUsed / maxVal) * 100);
+        const rankBadge = w.isUnassigned
+          ? `<span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">-</span>`
+          : (idx === 0
+              ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-200">1</span>`
+              : `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">${idx + 1}</span>`);
+
+        const rowBg = w.isUnassigned ? 'bg-amber-50/60' : 'hover:bg-slate-50';
+        return `
+          <tr class="${rowBg} transition">
+            <td class="py-2.5 px-3 text-center">${rankBadge}</td>
+            <td class="py-2.5 px-3">
+              <div class="font-semibold ${w.isUnassigned ? 'text-amber-800' : 'text-slate-800'}">${escapeHtml(w.workgroup)}</div>
+              ${!w.isUnassigned ? `
+                <div class="w-full max-w-[220px] bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
+                  <div class="h-full rounded-full ${idx === 0 ? 'bg-rose-500' : 'bg-indigo-500'}" style="width: ${barWidth.toFixed(1)}%"></div>
+                </div>
+              ` : ''}
+            </td>
+            <td class="py-2.5 px-3 text-center font-dashboard-num text-slate-700">${w.disbCount + w.loanCount}</td>
+            <td class="py-2.5 px-3 text-right font-dashboard-num text-blue-700 font-semibold">${formatNum(w.disbAmount)}</td>
+            <td class="py-2.5 px-3 text-right font-dashboard-num text-amber-700">${formatNum(w.loanAmount)}</td>
+            <td class="py-2.5 px-3 text-right font-dashboard-num font-bold text-slate-900">${formatNum(w.totalUsed)}</td>
+            <td class="py-2.5 px-3 text-center font-dashboard-num font-bold ${w.isUnassigned ? 'text-amber-700' : 'text-indigo-700'}">${w.pctOfPool.toFixed(2)}%</td>
+          </tr>
+        `;
+      }).join('');
+
+  box.innerHTML = `
+    <!-- KPI Overview -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+      <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+        <div class="text-[10px] font-menu text-slate-500">วงเงินจัดสรรทั้งหมด</div>
+        <div class="text-base font-bold font-dashboard-num text-slate-900 mt-0.5">${formatNum(alloc)} <span class="text-[11px] font-normal text-slate-500">฿</span></div>
+      </div>
+      <div class="bg-blue-50/70 p-3 rounded-xl border border-blue-200/80">
+        <div class="text-[10px] font-menu text-blue-700">เบิกจ่ายจริงสะสม</div>
+        <div class="text-base font-bold font-dashboard-num text-blue-800 mt-0.5">${formatNum(spent)} <span class="text-[11px] font-normal text-blue-600">฿</span></div>
+      </div>
+      <div class="bg-amber-50/70 p-3 rounded-xl border border-amber-200/80">
+        <div class="text-[10px] font-menu text-amber-700">เงินยืมคงค้าง</div>
+        <div class="text-base font-bold font-dashboard-num text-amber-800 mt-0.5">${formatNum(loan)} <span class="text-[11px] font-normal text-amber-600">฿</span></div>
+      </div>
+      <div class="bg-emerald-50/70 p-3 rounded-xl border border-emerald-200/80">
+        <div class="text-[10px] font-menu text-emerald-800">คงเหลือสุทธิ (${pctUsed.toFixed(2)}% ใช้ไป)</div>
+        <div class="text-base font-bold font-dashboard-num text-emerald-900 mt-0.5">${formatNum(bal)} <span class="text-[11px] font-normal text-emerald-700">฿</span></div>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between text-[11px] font-menu text-slate-600">
+        <span>สัดส่วนการใช้จ่ายวงเงินไปราชการรวม (เบิกจ่าย + เงินยืมค้าง)</span>
+        <span class="font-bold text-indigo-700 font-dashboard-num">${pctUsed.toFixed(2)}%</span>
+      </div>
+      <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+        <div class="bg-indigo-600 h-full rounded-full transition-all duration-500" style="width: ${Math.min(100, pctUsed)}%"></div>
+      </div>
+    </div>
+
+    ${unassignedBanner}
+    ${highlightCards}
+
+    <!-- Ranking Table -->
+    <div class="border border-slate-200 rounded-xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse font-table text-xs">
+          <thead>
+            <tr class="bg-slate-100/80 text-slate-700 border-b border-slate-200 text-[11px]">
+              <th class="py-2.5 px-3 font-semibold text-center w-14">อันดับ</th>
+              <th class="py-2.5 px-3 font-semibold">กลุ่มงานที่เบิกจ่าย / ยืมเงิน</th>
+              <th class="py-2.5 px-3 font-semibold text-center">จำนวนครั้ง</th>
+              <th class="py-2.5 px-3 font-semibold text-right">เบิกจ่ายจริง (บาท)</th>
+              <th class="py-2.5 px-3 font-semibold text-right">เงินยืมค้าง (บาท)</th>
+              <th class="py-2.5 px-3 font-semibold text-right">รวมใช้ไป (บาท)</th>
+              <th class="py-2.5 px-3 font-semibold text-center">% ของวงเงิน 3 แสน</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
 }
 
 function renderExecutiveCharts(categoriesList, totalSpent, totalBal) {
@@ -2019,6 +2302,7 @@ function toggleAllGanttProjects(expandAll) {
     ganttExpandedState[k] = expandAll;
   });
 }
+
 
 function renderGanttChart() {
   if (!state.ganttState) {
@@ -2562,6 +2846,7 @@ function toggleAllGanttMonthProjects(expandAll) {
     ganttMonthExpandedState[k] = expandAll;
   });
 }
+
 
 function groupMonthlyActivitiesByProject(monthActivities) {
   const groups = {};
@@ -3648,8 +3933,8 @@ function renderPlanManagePage(container) {
             <div>
               <label class="block text-[11px] font-menu text-emerald-800 mb-1 font-bold"><i class="fa-solid fa-calendar-days text-emerald-600 mr-1"></i>ปีงบประมาณ</label>
               <select id="pm-filter-fy" class="w-full border border-emerald-300 bg-emerald-50/60 rounded-xl p-2 text-xs font-body focus:ring-2 focus:ring-emerald-500 focus:outline-none font-bold text-emerald-900 shadow-2xs">
-                <option value="2569" ${state.currentFiscalYear == 2569 ? 'selected' : ''}>2569 ${getCurrentFiscalYear() == 2569 ? '(ปีปัจจุบัน)' : ''}</option>
                 <option value="2570" ${state.currentFiscalYear == 2570 ? 'selected' : ''}>2570 ${getCurrentFiscalYear() == 2570 ? '(ปีปัจจุบัน)' : ''}</option>
+                <option value="2569" ${state.currentFiscalYear == 2569 ? 'selected' : ''}>2569 ${getCurrentFiscalYear() == 2569 ? '(ปีปัจจุบัน)' : ''}</option>
                 <option value="2571" ${state.currentFiscalYear == 2571 ? 'selected' : ''}>2571 ${getCurrentFiscalYear() == 2571 ? '(ปีปัจจุบัน)' : ''}</option>
                 <option value="2572" ${state.currentFiscalYear == 2572 ? 'selected' : ''}>2572 ${getCurrentFiscalYear() == 2572 ? '(ปีปัจจุบัน)' : ''}</option>
                 <option value="all" ${state.currentFiscalYear == 'all' ? 'selected' : ''}>-- ทุกปีงบประมาณ --</option>
@@ -3955,6 +4240,8 @@ function getFilteredPlanManageList() {
     list = list.filter(p => 
       (p.project_name && p.project_name.toLowerCase().includes(kw)) ||
       (p.project_code && p.project_code.toLowerCase().includes(kw)) ||
+      (p.budget_code && p.budget_code.toLowerCase().includes(kw)) ||
+      (p.activity_code && p.activity_code.toLowerCase().includes(kw)) ||
       (p.project_no && String(p.project_no).toLowerCase().includes(kw)) ||
       (p.workgroup && p.workgroup.toLowerCase().includes(kw)) ||
       (p.main_activity && p.main_activity.toLowerCase().includes(kw)) ||
@@ -3963,6 +4250,24 @@ function getFilteredPlanManageList() {
   }
 
   return list;
+}
+
+/**
+ * Render uniform badges for budget_code and activity_code across project cards and sub-activity rows.
+ */
+function renderCodeBadgesHTML(budgetCodes, activityCodes) {
+  const clean = (arr) => Array.from(arr || []).map(v => String(v || '').trim()).filter(v => v && v !== '-');
+  const bList = clean(budgetCodes);
+  const aList = clean(activityCodes);
+  if (!bList.length && !aList.length) return '';
+
+  const bHtml = bList.map(bc =>
+    `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-cyan-50 text-cyan-800 border border-cyan-200 shadow-2xs" title="รหัสงบประมาณ"><i class="fa-solid fa-barcode text-[9px] mr-1 text-cyan-600"></i>รหัสงบ: ${escapeHtml(bc)}</span>`
+  ).join('');
+  const aHtml = aList.map(ac =>
+    `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 shadow-2xs" title="รหัสกิจกรรม"><i class="fa-solid fa-hashtag text-[9px] mr-1 text-indigo-600"></i>รหัสกิจกรรม: ${escapeHtml(ac)}</span>`
+  ).join('');
+  return bHtml + aHtml;
 }
 
 /**
@@ -3981,12 +4286,17 @@ function groupPlansByProject(plans) {
     let key = '';
     const fy = String(p.fiscal_year || state.currentFiscalYear || '2570');
     const wg = String(p.workgroup || '').trim();
-    const bt = String(p.budget_type_name || '').trim();
+    const cleanName = String(p.project_name || '').trim().toLowerCase();
+    const pNo = (p.project_no !== null && p.project_no !== undefined && String(p.project_no).trim() !== '' && String(p.project_no).trim() !== '-') 
+      ? String(p.project_no).trim() 
+      : '';
 
-    if (p.project_no !== null && p.project_no !== undefined && String(p.project_no).trim() !== '') {
-      key = fy + '_NO_' + String(p.project_no).trim() + '_WG_' + wg + '_BT_' + bt;
-    } else if (p.project_name && String(p.project_name).trim() !== '') {
-      key = fy + '_NAME_' + String(p.project_name).trim().toLowerCase() + '_WG_' + wg + '_BT_' + bt;
+    // Grouping Rule: A project is uniquely identified by FY + Workgroup + Project Name (or Project No)
+    // Removed _BT_ so sub-activities of all budget types (including non-budgetary) group under the same project
+    if (cleanName) {
+      key = fy + '_WG_' + wg + '_NAME_' + cleanName;
+    } else if (pNo) {
+      key = fy + '_WG_' + wg + '_NO_' + pNo;
     } else {
       key = 'ID_' + String(p.id);
     }
@@ -4000,6 +4310,10 @@ function groupPlansByProject(plans) {
         workgroup: p.workgroup || '-',
         budget_type_name: p.budget_type_name || '',
         budget_source: p.budget_source || '',
+        budget_types: new Set(),
+        budget_sources: new Set(),
+        budget_codes: new Set(),
+        activity_codes: new Set(),
         status: p.status || 'อนุมัติ',
         fiscal_year: p.fiscal_year || state.currentFiscalYear || '2570',
         total_alloc: 0,
@@ -4011,6 +4325,20 @@ function groupPlansByProject(plans) {
     }
 
     const g = groupsMap.get(key);
+    // Inherit project_no or project_code if present in any activity
+    if ((!g.project_no || g.project_no === '-') && p.project_no && p.project_no !== '-') {
+      g.project_no = p.project_no;
+    }
+    if ((!g.project_code || g.project_code === '-') && p.project_code && p.project_code !== '-') {
+      g.project_code = p.project_code;
+    }
+
+    // Collect all budget types, sources, budget codes and activity codes used across activities in this project
+    if (p.budget_type_name && p.budget_type_name !== '-') g.budget_types.add(p.budget_type_name.trim());
+    if (p.budget_source && p.budget_source !== '-') g.budget_sources.add(p.budget_source.trim());
+    if (p.budget_code && String(p.budget_code).trim() && String(p.budget_code).trim() !== '-') g.budget_codes.add(String(p.budget_code).trim());
+    if (p.activity_code && String(p.activity_code).trim() && String(p.activity_code).trim() !== '-') g.activity_codes.add(String(p.activity_code).trim());
+
     const alloc = Number(p.approved_budget) || 0;
     const spent = Number(p.spent) || 0;
     const loan = Number(p.loan) || 0;
@@ -4031,19 +4359,11 @@ function groupPlansByProject(plans) {
 
   const projectList = Array.from(groupsMap.values());
 
-  // Rank helper for budget types: เงินนอก สป. = 1, สป.สธ. = 2, อื่นๆ = 3
-  const getBudgetTypeRank = (btName) => {
-    const name = (btName || '').trim();
-    if (name.includes('เงินนอก') || name.includes('นอก สป')) return 1;
-    if (name.includes('สป.สธ') || name.includes('ใน สป')) return 2;
-    return 3;
-  };
-
   // Multi-level Sorting
   projectList.sort((a, b) => {
     // 1. ลำดับโครงการ (project_no)
-    const hasNoA = a.project_no !== null && a.project_no !== undefined && String(a.project_no).trim() !== '';
-    const hasNoB = b.project_no !== null && b.project_no !== undefined && String(b.project_no).trim() !== '';
+    const hasNoA = a.project_no !== null && a.project_no !== undefined && String(a.project_no).trim() !== '' && String(a.project_no).trim() !== '-';
+    const hasNoB = b.project_no !== null && b.project_no !== undefined && String(b.project_no).trim() !== '' && String(b.project_no).trim() !== '-';
 
     if (hasNoA && !hasNoB) return -1;
     if (!hasNoA && hasNoB) return 1;
@@ -4058,18 +4378,13 @@ function groupPlansByProject(plans) {
       }
     }
 
-    // 2. ประเภทงบประมาณ: เงินนอก สป. -> สป.สธ. -> อื่นๆ
-    const rankA = getBudgetTypeRank(a.budget_type_name);
-    const rankB = getBudgetTypeRank(b.budget_type_name);
-    if (rankA !== rankB) return rankA - rankB;
-
-    // 3. ชื่อกลุ่มงาน (workgroup) ก-ฮ
+    // 2. ชื่อกลุ่มงาน (workgroup) ก-ฮ
     const wgA = (a.workgroup || '').trim();
     const wgB = (b.workgroup || '').trim();
     const wgComp = wgA.localeCompare(wgB, 'th');
     if (wgComp !== 0) return wgComp;
 
-    // 4. ชื่อโครงการ (project_name) ก-ฮ
+    // 3. ชื่อโครงการ (project_name) ก-ฮ
     const nameA = (a.project_name || '').trim();
     const nameB = (b.project_name || '').trim();
     return nameA.localeCompare(nameB, 'th');
@@ -4116,6 +4431,98 @@ function toggleAllProjectsCollapse(expandAll) {
 window.toggleAllProjectsCollapse = toggleAllProjectsCollapse;
 
 /**
+ * Helper to reliably set Plan Name dropdown with smart matching & fallback
+ */
+function setPlanNameDropdown(rawPlanName, cPlanId) {
+  const planSelect = document.getElementById('add-plan-plan-name');
+  if (!planSelect) return;
+  const cleanName = (rawPlanName || '').trim();
+  if (!cleanName && !cPlanId) {
+    planSelect.selectedIndex = 0;
+    return;
+  }
+
+  let optionFound = false;
+  if (cleanName) {
+    for (let i = 0; i < planSelect.options.length; i++) {
+      if (planSelect.options[i].value.trim() === cleanName) {
+        planSelect.selectedIndex = i;
+        optionFound = true;
+        break;
+      }
+    }
+  }
+
+  if (!optionFound && cPlanId) {
+    const pList = (state.masterLookups && state.masterLookups.plans) || [];
+    const matchedById = pList.find(p => String(p.id) === String(cPlanId));
+    if (matchedById && matchedById.plan_name) {
+      for (let i = 0; i < planSelect.options.length; i++) {
+        if (planSelect.options[i].value.trim() === matchedById.plan_name.trim()) {
+          planSelect.selectedIndex = i;
+          optionFound = true;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!optionFound && cleanName) {
+    const newOpt = document.createElement('option');
+    newOpt.value = cleanName;
+    newOpt.text = cleanName;
+    newOpt.selected = true;
+    planSelect.appendChild(newOpt);
+  }
+}
+
+/**
+ * Helper to reliably set Workgroup dropdown with smart matching & fallback
+ */
+function setWorkgroupDropdown(rawWorkgroup, cDeptId) {
+  const wgSelect = document.getElementById('add-plan-workgroup');
+  if (!wgSelect) return;
+  const cleanWg = (rawWorkgroup || '').trim();
+  if (!cleanWg && !cDeptId) {
+    wgSelect.selectedIndex = 0;
+    return;
+  }
+
+  let optionFound = false;
+  if (cleanWg) {
+    for (let i = 0; i < wgSelect.options.length; i++) {
+      if (wgSelect.options[i].value.trim() === cleanWg) {
+        wgSelect.selectedIndex = i;
+        optionFound = true;
+        break;
+      }
+    }
+  }
+
+  if (!optionFound && cDeptId) {
+    const dList = (state.masterLookups && state.masterLookups.departments) || [];
+    const matchedById = dList.find(d => String(d.id) === String(cDeptId));
+    if (matchedById && matchedById.department_name) {
+      for (let i = 0; i < wgSelect.options.length; i++) {
+        if (wgSelect.options[i].value.trim() === matchedById.department_name.trim()) {
+          wgSelect.selectedIndex = i;
+          optionFound = true;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!optionFound && cleanWg) {
+    const newOpt = document.createElement('option');
+    newOpt.value = cleanWg;
+    newOpt.text = cleanWg;
+    newOpt.selected = true;
+    wgSelect.appendChild(newOpt);
+  }
+}
+
+/**
  * Open Modal to Add a new sub-activity under an existing project
  */
 function openAddSubActivityModal(parentPlanId) {
@@ -4130,23 +4537,84 @@ function openAddSubActivityModal(parentPlanId) {
   if (titleEl) {
     titleEl.innerHTML = `<i class="fa-solid fa-layer-group text-emerald-600 text-xl"></i> เพิ่มกิจกรรมย่อยในโครงการ`;
   }
-
-  if (document.getElementById('add-plan-fiscal-year')) document.getElementById('add-plan-fiscal-year').value = parentPlan.fiscal_year || state.currentFiscalYear || '2570';
-  if (document.getElementById('add-plan-project-no')) document.getElementById('add-plan-project-no').value = parentPlan.project_no || '';
-  if (document.getElementById('add-plan-project-code')) document.getElementById('add-plan-project-code').value = parentPlan.project_code || '';
-  if (document.getElementById('add-plan-project-name')) document.getElementById('add-plan-project-name').value = parentPlan.project_name || '';
-  if (document.getElementById('add-plan-main-act')) document.getElementById('add-plan-main-act').value = parentPlan.main_activity || '';
-  if (document.getElementById('add-plan-workgroup')) document.getElementById('add-plan-workgroup').value = parentPlan.c_department_id || parentPlan.workgroup || '';
-  if (document.getElementById('add-plan-budget-type')) {
-    document.getElementById('add-plan-budget-type').value = parentPlan.c_budget_type_id || '';
-    if (typeof onAddPlanBudgetTypeChange === 'function') onAddPlanBudgetTypeChange(parentPlan.c_budget_type_id);
+  const submitBtn = document.getElementById('btn-add-plan-submit');
+  if (submitBtn) {
+    submitBtn.innerHTML = `<i class="fa-solid fa-plus"></i> บันทึกกิจกรรมย่อย`;
   }
-  if (document.getElementById('add-plan-budget-source')) {
-    setTimeout(() => {
-      if (document.getElementById('add-plan-budget-source')) {
-        document.getElementById('add-plan-budget-source').value = parentPlan.c_source_id || '';
+
+  // Ensure new record by clearing ID
+  document.getElementById('add-plan-id').value = '';
+
+  // Inherit Parent Project fields
+  if (document.getElementById('add-plan-fiscal-year')) {
+    document.getElementById('add-plan-fiscal-year').value = parentPlan.fiscal_year || state.currentFiscalYear || '2570';
+  }
+  if (document.getElementById('add-plan-project-no')) {
+    document.getElementById('add-plan-project-no').value = parentPlan.project_no || '';
+  }
+  if (document.getElementById('add-plan-project-code')) {
+    document.getElementById('add-plan-project-code').value = parentPlan.project_code || '';
+  }
+  if (document.getElementById('add-plan-project-name')) {
+    document.getElementById('add-plan-project-name').value = parentPlan.project_name || '';
+  }
+  if (document.getElementById('add-plan-main-activity')) {
+    document.getElementById('add-plan-main-activity').value = parentPlan.main_activity || '';
+  }
+
+  // Inherit Workgroup & Plan Name
+  setWorkgroupDropdown(parentPlan.workgroup || parentPlan.department_name, parentPlan.c_department_id);
+  setPlanNameDropdown(parentPlan.plan_name || parentPlan.c_plan_name, parentPlan.c_plan_id);
+
+  // Inherit Budget Type & Source
+  const bTypeName = parentPlan.budget_type_name || parentPlan.c_budget_type_name || '';
+  const bSource = parentPlan.budget_source || parentPlan.c_source_name || '';
+  if (document.getElementById('add-plan-budget-type')) {
+    document.getElementById('add-plan-budget-type').value = bTypeName;
+    onPlanBudgetTypeChange(bTypeName, bSource);
+  } else if (bSource && document.getElementById('add-plan-budget-source')) {
+    document.getElementById('add-plan-budget-source').value = bSource;
+  }
+
+  // Inherit Operation Type & Expense Category
+  if (document.getElementById('add-plan-operation-type')) {
+    let procVal = parentPlan.operation_type || parentPlan.c_process_name || '';
+    if (!procVal && (bTypeName === 'ไม่ใช้งบประมาณ' || bSource === 'ไม่ใช้งบประมาณ')) {
+      const procSelect = document.getElementById('add-plan-operation-type');
+      if (procSelect) {
+        for (let i = 0; i < procSelect.options.length; i++) {
+          const optVal = procSelect.options[i].value;
+          if (optVal.includes('ภารกิจประจำที่ไม่ต้องใช้งบประมาณ') || optVal.includes('Routen') || optVal.includes('Routine')) {
+            procVal = procSelect.options[i].value;
+            break;
+          }
+        }
       }
-    }, 50);
+    }
+    document.getElementById('add-plan-operation-type').value = procVal;
+  }
+  if (document.getElementById('add-plan-expense-category')) {
+    setMultiSelectValues('plan-expense-cat', parentPlan.expense_category || '');
+  }
+
+  // Inherit Target Group & Responsible Person
+  if (document.getElementById('add-plan-target-group')) {
+    document.getElementById('add-plan-target-group').value = parentPlan.target_group || '';
+  }
+  if (document.getElementById('add-plan-responsible-person')) {
+    document.getElementById('add-plan-responsible-person').value = parentPlan.responsible_person || '';
+  }
+
+  // Reset Sub-activity title & Budget for fresh entry
+  if (document.getElementById('add-plan-sub-activity')) {
+    document.getElementById('add-plan-sub-activity').value = '';
+    document.getElementById('add-plan-sub-activity').focus();
+  }
+  if (document.getElementById('add-plan-approved-plan-budget')) {
+    document.getElementById('add-plan-approved-plan-budget').value = '0';
+  }
+  if (document.getElementById('add-plan-approved-budget')) {
+    document.getElementById('add-plan-approved-budget').value = '0';
   }
 }
 window.openAddSubActivityModal = openAddSubActivityModal;
@@ -4157,10 +4625,12 @@ window.openAddSubActivityModal = openAddSubActivityModal;
 /**
  * Render sub-activities grouped by Main Activity (Section Header Table)
  */
-function renderProjectActivitiesTree(proj) {
+function renderProjectActivitiesTree(proj, isReadOnly = false) {
   if (!proj || !Array.isArray(proj.activities) || proj.activities.length === 0) {
     return `<div class="p-3 text-center text-slate-400 font-body text-xs">ไม่มีกิจกรรมย่อยในโครงการนี้</div>`;
   }
+
+  const isAdminOrEditor = state.currentUser && (state.currentUser.role === 'admin' || state.currentUser.role === 'editor');
 
   // Group sub-activities by main_activity
   const mainActMap = new Map();
@@ -4233,7 +4703,7 @@ function renderProjectActivitiesTree(proj) {
             <thead>
               <tr class="bg-slate-50 text-slate-500 text-[10px] font-menu border-b border-slate-200">
                 <th class="py-2 px-3 w-8 text-center">#</th>
-                <th class="py-2 px-3">รายละเอียดกิจกรรมย่อย / รหัสกิจกรรม</th>
+                <th class="py-2 px-3">รายละเอียดกิจกรรมย่อย / รหัสงบประมาณ / รหัสกิจกรรม</th>
                 <th class="py-2 px-3 text-right w-24">จัดสรร</th>
                 <th class="py-2 px-3 text-right w-24">เบิกจ่าย</th>
                 <th class="py-2 px-3 text-right w-24">เงินยืม</th>
@@ -4266,12 +4736,30 @@ function renderProjectActivitiesTree(proj) {
                         <i class="fa-solid fa-bars-staggered text-[10px] text-blue-500"></i>
                         <span>${escapeHtml(displayTitle)}</span>
                       </div>
-                      ${act.project_code || act.activity_code ? `
+                      ${act.project_code ? `
                         <div class="text-[10px] font-mono text-slate-400 mt-0.5 flex items-center gap-2">
-                          ${act.project_code ? `<span><i class="fa-solid fa-tag text-[9px] mr-0.5"></i>${escapeHtml(act.project_code)}</span>` : ''}
-                          ${act.activity_code ? `<span><i class="fa-solid fa-hashtag text-[9px] mr-0.5"></i>${escapeHtml(act.activity_code)}</span>` : ''}
+                          <span><i class="fa-solid fa-tag text-[9px] mr-0.5"></i>${escapeHtml(act.project_code)}</span>
                         </div>
                       ` : ''}
+                      <div class="flex flex-wrap items-center gap-1 mt-1 text-[10px]">
+                        ${renderCodeBadgesHTML(act.budget_code ? [act.budget_code] : [], act.activity_code ? [act.activity_code] : [])}
+                        ${act.budget_type_name ? `
+                          <span class="px-1.5 py-0.2 rounded font-menu font-medium ${act.budget_type_name === 'ไม่ใช้งบประมาณ' ? 'bg-slate-100 text-slate-700 border border-slate-200' : (act.budget_type_name.includes('เงินนอก') ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-purple-50 text-purple-700 border border-purple-200')}">
+                            <i class="fa-solid fa-wallet text-[9px] mr-1 ${act.budget_type_name === 'ไม่ใช้งบประมาณ' ? 'text-slate-500' : 'text-purple-500'}"></i>${escapeHtml(act.budget_type_name)}
+                          </span>
+                        ` : ''}
+                        ${act.budget_source && act.budget_source !== act.budget_type_name ? `
+                          <span class="px-1.5 py-0.2 rounded font-menu font-medium ${act.budget_source === 'ไม่ใช้งบประมาณ' ? 'bg-slate-100 text-slate-600 border border-slate-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}">
+                            <i class="fa-solid fa-coins text-[9px] mr-1 ${act.budget_source === 'ไม่ใช้งบประมาณ' ? 'text-slate-500' : 'text-emerald-600'}"></i>${escapeHtml(act.budget_source)}
+                          </span>
+                        ` : ''}
+                        ${act.operation_type ? `<span class="px-1.5 py-0.2 rounded font-menu font-medium bg-sky-50 text-sky-800 border border-sky-200"><i class="fa-solid fa-chalkboard-user text-[9px] mr-1 text-sky-600"></i>${escapeHtml(act.operation_type)}</span>` : ''}
+                        ${act.expense_category ? act.expense_category.split(',').map(c => c.trim()).filter(Boolean).map(cat => `
+                          <span class="px-1.5 py-0.2 rounded font-menu font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                            <i class="fa-solid fa-tag text-[9px] mr-1 text-slate-500"></i>${escapeHtml(cat)}
+                          </span>
+                        `).join('') : ''}
+                      </div>
                     </td>
                     <td class="py-2.5 px-3 text-right font-dashboard-num text-emerald-700 font-semibold text-xs">${formatNum(act.calc_alloc)}</td>
                     <td class="py-2.5 px-3 text-right font-dashboard-num text-red-600 font-semibold text-xs">${formatNum(act.calc_spent)}</td>
@@ -4287,18 +4775,20 @@ function renderProjectActivitiesTree(proj) {
                         <button onclick="openCoverSheetModal('${act.id}')" title="พิมพ์ใบปะหน้าเบิกเงิน / สัญญายืมเงิน" class="w-6 h-6 rounded-md bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200 text-[11px] flex items-center justify-center transition shadow-2xs cursor-pointer">
                           <i class="fa-solid fa-file-invoice text-teal-600"></i>
                         </button>
-                        <button onclick="openAddAllocateModal('${act.id}')" title="จัดสรรงบประมาณ" class="w-6 h-6 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-[11px] flex items-center justify-center transition shadow-2xs cursor-pointer">
-                          <i class="fa-solid fa-coins text-emerald-600"></i>
-                        </button>
-                        <button onclick="openAddDisbursementModal('${act.id}')" title="บันทึกเบิกจ่าย" class="w-6 h-6 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-[11px] flex items-center justify-center transition shadow-2xs cursor-pointer">
-                          <i class="fa-solid fa-money-bill-wave text-blue-600"></i>
-                        </button>
-                        <button onclick="openAddLoanModal('${act.id}')" title="บันทึกสัญญายืมเงิน" class="w-6 h-6 rounded-md bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 text-[11px] flex items-center justify-center transition shadow-2xs cursor-pointer">
-                          <i class="fa-solid fa-hand-holding-dollar text-amber-600"></i>
-                        </button>
-                        <button onclick="editActionPlan('${act.id}')" title="แก้ไขข้อมูลกิจกรรมนี้" class="w-6 h-6 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200 text-[11px] flex items-center justify-center transition cursor-pointer">
-                          <i class="fa-solid fa-pen-to-square"></i>
-                        </button>
+                        ${(!isReadOnly && isAdminOrEditor) ? `
+                          <button onclick="openAddAllocateModal('${act.id}')" title="จัดสรรงบประมาณ" class="w-6 h-6 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-[11px] flex items-center justify-center transition shadow-2xs cursor-pointer">
+                            <i class="fa-solid fa-coins text-emerald-600"></i>
+                          </button>
+                          <button onclick="openAddDisbursementModal('${act.id}')" title="บันทึกเบิกจ่าย" class="w-6 h-6 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-[11px] flex items-center justify-center transition shadow-2xs cursor-pointer">
+                            <i class="fa-solid fa-money-bill-wave text-blue-600"></i>
+                          </button>
+                          <button onclick="openAddLoanModal('${act.id}')" title="บันทึกสัญญายืมเงิน" class="w-6 h-6 rounded-md bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 text-[11px] flex items-center justify-center transition shadow-2xs cursor-pointer">
+                            <i class="fa-solid fa-hand-holding-dollar text-amber-600"></i>
+                          </button>
+                          <button onclick="editActionPlan('${act.id}')" title="แก้ไขข้อมูลกิจกรรมนี้" class="w-6 h-6 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200 text-[11px] flex items-center justify-center transition cursor-pointer">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                          </button>
+                        ` : ''}
                       </div>
                     </td>
                   </tr>
@@ -4376,8 +4866,27 @@ function renderPlanManageRows() {
               <span class="font-mono text-xs font-bold text-slate-400 mr-1">#${rowNum}</span>
               ${proj.project_no ? `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-extrabold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs">ลำดับที่ ${escapeHtml(proj.project_no)}</span>` : ''}
               <span class="px-2.5 py-0.5 rounded text-[11px] font-menu font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs">${escapeHtml(proj.workgroup || '-')}</span>
-              ${proj.budget_type_name ? `<span class="px-2 py-0.5 rounded text-[10px] font-menu font-semibold bg-purple-50 text-purple-700 border border-purple-100">${escapeHtml(proj.budget_type_name)}</span>` : ''}
-              ${proj.budget_source ? `<span class="px-2 py-0.5 rounded text-[10px] font-menu font-semibold border ${sourceBadgeBg}">${escapeHtml(proj.budget_source)}</span>` : ''}
+              ${(() => {
+                const bTypes = Array.from(proj.budget_types || []);
+                if (!bTypes.length && proj.budget_type_name) bTypes.push(proj.budget_type_name);
+                return bTypes.map(bt => {
+                  let cls = 'bg-purple-50 text-purple-700 border-purple-200';
+                  if (bt === 'ไม่ใช้งบประมาณ') cls = 'bg-slate-100 text-slate-700 border-slate-200';
+                  else if (bt.includes('เงินนอก')) cls = 'bg-blue-50 text-blue-700 border-blue-200';
+                  return `<span class="px-2 py-0.5 rounded text-[10px] font-menu font-semibold border ${cls}">${escapeHtml(bt)}</span>`;
+                }).join('');
+              })()}
+              ${(() => {
+                const bSources = Array.from(proj.budget_sources || []);
+                if (!bSources.length && proj.budget_source) bSources.push(proj.budget_source);
+                return bSources.map(bs => {
+                  let cls = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                  if (bs === 'ไม่ใช้งบประมาณ') cls = 'bg-slate-100 text-slate-600 border-slate-200';
+                  else if (bs.includes('บำรุง') || bs.includes('รายได้')) cls = 'bg-blue-50 text-blue-800 border-blue-200';
+                  return `<span class="px-2 py-0.5 rounded text-[10px] font-menu font-semibold border ${cls}">${escapeHtml(bs)}</span>`;
+                }).join('');
+              })()}
+              ${renderCodeBadgesHTML(proj.budget_codes, proj.activity_codes)}
               <span class="px-2 py-0.5 rounded-full text-[10px] font-menu font-bold bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1">
                 <i class="fa-solid fa-layer-group text-[9px] text-emerald-600"></i> ${actCount} กิจกรรม
               </span>
@@ -4467,12 +4976,265 @@ function gotoPlanPage(pageNum) {
   renderPlanManageRows();
 }
 
+/**
+ * Generic Multi-Select Dropdown Component for Expense Categories
+ */
+function toggleMultiSelectDropdown(idPrefix) {
+  const dropdown = document.getElementById(`${idPrefix}-dropdown`);
+  if (!dropdown) return;
+  const isHidden = dropdown.classList.contains('hidden');
+  
+  // Close any other open dropdowns first
+  ['plan-expense-cat', 'disb-expense-type'].forEach(otherPrefix => {
+    if (otherPrefix !== idPrefix) {
+      const otherDrop = document.getElementById(`${otherPrefix}-dropdown`);
+      if (otherDrop) otherDrop.classList.add('hidden');
+    }
+  });
+
+  if (isHidden) {
+    dropdown.classList.remove('hidden');
+    const searchInput = document.getElementById(`${idPrefix}-search`);
+    if (searchInput) {
+      searchInput.value = '';
+      filterMultiSelectOptions(idPrefix, '');
+      setTimeout(() => searchInput.focus(), 50);
+    }
+  } else {
+    dropdown.classList.add('hidden');
+  }
+}
+window.toggleMultiSelectDropdown = toggleMultiSelectDropdown;
+
+function filterMultiSelectOptions(idPrefix, query) {
+  const list = document.getElementById(`${idPrefix}-options-list`);
+  if (!list) return;
+  const q = (query || '').toLowerCase().trim();
+  const items = list.querySelectorAll('.multiselect-option-item');
+  const groups = list.querySelectorAll('.multiselect-group-header');
+
+  items.forEach(item => {
+    const text = item.getAttribute('data-value') || item.innerText || '';
+    if (!q || text.toLowerCase().includes(q)) {
+      item.classList.remove('hidden');
+    } else {
+      item.classList.add('hidden');
+    }
+  });
+
+  groups.forEach(grp => {
+    const grpKey = grp.getAttribute('data-group');
+    const visibleInGroup = list.querySelectorAll(`.multiselect-option-item[data-group="${grpKey}"]:not(.hidden)`);
+    if (visibleInGroup.length === 0) {
+      grp.classList.add('hidden');
+    } else {
+      grp.classList.remove('hidden');
+    }
+  });
+}
+window.filterMultiSelectOptions = filterMultiSelectOptions;
+
+function populateMultiSelectOptions(idPrefix, expCats) {
+  const list = document.getElementById(`${idPrefix}-options-list`);
+  if (!list) return;
+
+  const cats = expCats || (state.masterLookups && state.masterLookups.expenseCategories) || [];
+  const groupOrder = ['งบดำเนินงาน', 'งบลงทุน', 'งบบุคลากร', 'งบเงินอุดหนุน', 'งบรายจ่ายอื่น', 'รายจ่ายงบกลาง'];
+  const grouped = {};
+  groupOrder.forEach(g => { grouped[g] = []; });
+
+  const sortedCats = [...cats].sort((a, b) => {
+    const ordA = Number(a.category_order || a.sort_order || 999);
+    const ordB = Number(b.category_order || b.sort_order || 999);
+    return ordA - ordB;
+  });
+
+  sortedCats.forEach(c => {
+    const grp = c.budget_group || 'งบดำเนินงาน';
+    if (!grouped[grp]) grouped[grp] = [];
+    grouped[grp].push(c);
+  });
+
+  // Get currently selected values to preserve checked state
+  const currentVals = getMultiSelectValues(idPrefix);
+
+  let html = '';
+  const renderGroup = (grpName, items) => {
+    if (!items || items.length === 0) return '';
+    let gHtml = `<div class="multiselect-group-header font-menu font-bold text-slate-700 bg-slate-100/90 px-2 py-1 rounded text-[11px] mb-1 flex items-center gap-1.5" data-group="${escapeHtml(grpName)}"><i class="fa-solid fa-folder text-amber-500 text-[10px]"></i> ${escapeHtml(grpName)}</div>`;
+    items.forEach(c => {
+      const name = c.category_name;
+      const isChecked = currentVals.includes(name);
+      gHtml += `
+        <label class="multiselect-option-item flex items-center gap-2 px-2.5 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer transition select-none text-xs text-slate-700" data-group="${escapeHtml(grpName)}" data-value="${escapeHtml(name)}">
+          <input type="checkbox" value="${escapeHtml(name)}" ${isChecked ? 'checked' : ''} onchange="onMultiSelectOptionToggle('${idPrefix}', '${escapeHtml(name)}', this.checked)" class="rounded text-emerald-600 focus:ring-emerald-500 w-3.5 h-3.5 cursor-pointer">
+          <span class="flex-1">${escapeHtml(name)}</span>
+        </label>
+      `;
+    });
+    return gHtml;
+  };
+
+  groupOrder.forEach(grp => {
+    if (grouped[grp] && grouped[grp].length > 0) {
+      html += renderGroup(grp, grouped[grp]);
+    }
+  });
+
+  Object.keys(grouped).forEach(grp => {
+    if (!groupOrder.includes(grp) && grouped[grp].length > 0) {
+      html += renderGroup(grp, grouped[grp]);
+    }
+  });
+
+  list.innerHTML = html;
+  updateMultiSelectUI(idPrefix);
+}
+window.populateMultiSelectOptions = populateMultiSelectOptions;
+
+function getMultiSelectValues(idPrefix) {
+  const hiddenInputId = (idPrefix === 'plan-expense-cat') ? 'add-plan-expense-category' : 'add-disb-expense-type';
+  const input = document.getElementById(hiddenInputId);
+  if (!input || !input.value) return [];
+  return input.value.split(',').map(s => s.trim()).filter(Boolean);
+}
+window.getMultiSelectValues = getMultiSelectValues;
+
+function setMultiSelectValues(idPrefix, values) {
+  let arr = [];
+  if (Array.isArray(values)) {
+    arr = values.map(s => String(s).trim()).filter(Boolean);
+  } else if (typeof values === 'string') {
+    arr = values.split(',').map(s => s.trim()).filter(Boolean);
+  }
+
+  const hiddenInputId = (idPrefix === 'plan-expense-cat') ? 'add-plan-expense-category' : 'add-disb-expense-type';
+  const input = document.getElementById(hiddenInputId);
+  if (input) {
+    input.value = arr.join(', ');
+  }
+
+  // Update checkboxes in options list if rendered
+  const list = document.getElementById(`${idPrefix}-options-list`);
+  if (list) {
+    const checkboxes = list.querySelectorAll('input[type="checkbox"]');
+    checkboxes.forEach(cb => {
+      cb.checked = arr.includes(cb.value);
+    });
+  }
+
+  updateMultiSelectUI(idPrefix);
+
+  if (idPrefix === 'plan-expense-cat') {
+    onAddPlanExpenseCategoryChange();
+  }
+}
+window.setMultiSelectValues = setMultiSelectValues;
+
+function onMultiSelectOptionToggle(idPrefix, value, isChecked) {
+  const currentVals = getMultiSelectValues(idPrefix);
+  let newVals = [];
+  if (isChecked) {
+    if (!currentVals.includes(value)) {
+      newVals = [...currentVals, value];
+    } else {
+      newVals = currentVals;
+    }
+  } else {
+    newVals = currentVals.filter(v => v !== value);
+  }
+
+  const hiddenInputId = (idPrefix === 'plan-expense-cat') ? 'add-plan-expense-category' : 'add-disb-expense-type';
+  const input = document.getElementById(hiddenInputId);
+  if (input) {
+    input.value = newVals.join(', ');
+  }
+
+  updateMultiSelectUI(idPrefix);
+
+  if (idPrefix === 'plan-expense-cat') {
+    onAddPlanExpenseCategoryChange();
+  }
+}
+window.onMultiSelectOptionToggle = onMultiSelectOptionToggle;
+
+function removeMultiSelectTag(idPrefix, value) {
+  onMultiSelectOptionToggle(idPrefix, value, false);
+  const list = document.getElementById(`${idPrefix}-options-list`);
+  if (list) {
+    const cb = list.querySelector(`input[type="checkbox"][value="${CSS.escape(value)}"]`);
+    if (cb) cb.checked = false;
+  }
+}
+window.removeMultiSelectTag = removeMultiSelectTag;
+
+function clearMultiSelectSelection(idPrefix) {
+  const hiddenInputId = (idPrefix === 'plan-expense-cat') ? 'add-plan-expense-category' : 'add-disb-expense-type';
+  const input = document.getElementById(hiddenInputId);
+  if (input) input.value = '';
+
+  const list = document.getElementById(`${idPrefix}-options-list`);
+  if (list) {
+    const checkboxes = list.querySelectorAll('input[type="checkbox"]');
+    checkboxes.forEach(cb => { cb.checked = false; });
+  }
+
+  updateMultiSelectUI(idPrefix);
+
+  if (idPrefix === 'plan-expense-cat') {
+    onAddPlanExpenseCategoryChange();
+  }
+}
+window.clearMultiSelectSelection = clearMultiSelectSelection;
+
+function updateMultiSelectUI(idPrefix) {
+  const values = getMultiSelectValues(idPrefix);
+  const tagsContainer = document.getElementById(`${idPrefix}-tags`);
+  const placeholder = document.getElementById(`${idPrefix}-placeholder`);
+
+  if (!tagsContainer || !placeholder) return;
+
+  if (values.length === 0) {
+    placeholder.classList.remove('hidden');
+    tagsContainer.innerHTML = '';
+  } else {
+    placeholder.classList.add('hidden');
+    const badgeColor = (idPrefix === 'plan-expense-cat') 
+      ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' 
+      : 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100';
+
+    tagsContainer.innerHTML = values.map(val => `
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-menu font-medium ${badgeColor} border transition shadow-2xs">
+        <i class="fa-solid fa-tag text-[9px] opacity-70"></i>
+        <span>${escapeHtml(val)}</span>
+        <button type="button" onclick="event.stopPropagation(); removeMultiSelectTag('${idPrefix}', '${escapeHtml(val)}')" class="ml-0.5 hover:text-red-600 transition focus:outline-none cursor-pointer">
+          <i class="fa-solid fa-xmark text-[10px]"></i>
+        </button>
+      </span>
+    `).join('');
+  }
+}
+window.updateMultiSelectUI = updateMultiSelectUI;
+
+// Global Click-Outside Handler to Close Dropdowns
+document.addEventListener('click', (e) => {
+  ['plan-expense-cat', 'disb-expense-type'].forEach(idPrefix => {
+    const dropdown = document.getElementById(`${idPrefix}-dropdown`);
+    const trigger = document.getElementById((idPrefix === 'plan-expense-cat') ? 'add-plan-expense-category-trigger' : 'add-disb-expense-type-trigger');
+    if (dropdown && !dropdown.classList.contains('hidden')) {
+      if (!dropdown.contains(e.target) && (!trigger || !trigger.contains(e.target))) {
+        dropdown.classList.add('hidden');
+      }
+    }
+  });
+});
+
 function populateAddPlanDropdowns() {
   const wgSelect = document.getElementById('add-plan-workgroup');
   const planSelect = document.getElementById('add-plan-plan-name');
   const typeSelect = document.getElementById('add-plan-budget-type');
   const sourceSelect = document.getElementById('add-plan-budget-source');
-  const expCatSelect = document.getElementById('add-plan-expense-category');
+  const procSelect = document.getElementById('add-plan-operation-type');
   const tgSelect = document.getElementById('add-plan-target-group');
   const statusSelect = document.getElementById('add-plan-status-id');
 
@@ -4481,8 +5243,14 @@ function populateAddPlanDropdowns() {
   const types = (state.masterLookups && state.masterLookups.budgetTypes) || [];
   const sources = (state.masterLookups && state.masterLookups.sources) || [];
   const expCats = (state.masterLookups && state.masterLookups.expenseCategories) || [];
+  const procs = (state.masterLookups && state.masterLookups.processes) || [];
   const targetGroups = (state.masterLookups && state.masterLookups.targetGroups) || [];
   const statuses = (state.masterLookups && state.masterLookups.planStatuses) || [];
+
+  if (procSelect) {
+    procSelect.innerHTML = '<option value="">-- เลือกรูปแบบการดำเนินงาน --</option>' + 
+      procs.map(p => `<option value="${escapeHtml(p.process_name)}">${escapeHtml(p.process_name)}</option>`).join('');
+  }
 
   if (wgSelect) {
     wgSelect.innerHTML = '<option value="">-- เลือกกลุ่มงาน --</option>' + 
@@ -4500,10 +5268,9 @@ function populateAddPlanDropdowns() {
     sourceSelect.innerHTML = '<option value="">-- เลือกแหล่งงบ --</option>' + 
       sources.map(s => `<option value="${s.source_name}">${s.source_name}</option>`).join('');
   }
-  if (expCatSelect) {
-    expCatSelect.innerHTML = '<option value="">-- เลือกประเภทค่าใช้จ่าย --</option>' + 
-      expCats.map(c => `<option value="${c.category_name}">${c.category_name}</option>`).join('');
-  }
+
+  // Populate Multi-Select Options for Expense Categories
+  populateMultiSelectOptions('plan-expense-cat', expCats);
   if (tgSelect) {
     let tgHtml = '<option value="">-- เลือกกลุ่มเป้าหมาย/พื้นที่ --</option>';
     if (targetGroups.length > 0) {
@@ -4533,11 +5300,14 @@ function renderFilteredSourceOptions(selectedBudgetType, preselectedSource) {
     const cleanBt = String(selectedBudgetType).trim();
     filtered = sources.filter(s => {
       if (s.budget_type) return s.budget_type.trim() === cleanBt;
-      // Fallback matching rule
+      // Fallback matching rule only for legacy records without budget_type
       if (cleanBt === 'สป.สธ.' || cleanBt === 'งบ สป.สธ.') {
         return (s.source_name || '').startsWith('สป.');
       }
-      return !(s.source_name || '').startsWith('สป.');
+      if (cleanBt === 'เงินนอก สป.') {
+        return !(s.source_name || '').startsWith('สป.');
+      }
+      return false;
     });
   }
 
@@ -4566,17 +5336,63 @@ function onPlanBudgetTypeChange(selectedBudgetType, preselectedSource) {
   if (!sourceSelect) return;
   const currentVal = preselectedSource || sourceSelect.value;
   sourceSelect.innerHTML = '<option value="">-- เลือกแหล่งงบ --</option>' + renderFilteredSourceOptions(selectedBudgetType, currentVal);
+
+  if (selectedBudgetType === 'ไม่ใช้งบประมาณ') {
+    // 1. Auto-select budget source to 'ไม่ใช้งบประมาณ'
+    for (let i = 0; i < sourceSelect.options.length; i++) {
+      if (sourceSelect.options[i].value === 'ไม่ใช้งบประมาณ') {
+        sourceSelect.selectedIndex = i;
+        break;
+      }
+    }
+    // 2. Auto-set budgets to 0
+    const planBudgetEl = document.getElementById('add-plan-approved-plan-budget');
+    const apprBudgetEl = document.getElementById('add-plan-approved-budget');
+    if (planBudgetEl) planBudgetEl.value = '0';
+    if (apprBudgetEl) apprBudgetEl.value = '0';
+
+    // 3. Auto-select Section 3 operation type to 'ภารกิจประจำที่ไม่ต้องใช้งบประมาณ (Routen)'
+    const procSelect = document.getElementById('add-plan-operation-type');
+    if (procSelect) {
+      for (let i = 0; i < procSelect.options.length; i++) {
+        const optVal = procSelect.options[i].value;
+        if (optVal.includes('ภารกิจประจำที่ไม่ต้องใช้งบประมาณ') || optVal.includes('Routen') || optVal.includes('Routine')) {
+          procSelect.selectedIndex = i;
+          break;
+        }
+      }
+    }
+  }
 }
+window.onPlanBudgetTypeChange = onPlanBudgetTypeChange;
+
+function onAddPlanOperationTypeChange(val) {
+  if (!val) return;
+  const isRoutine = val.includes('ภารกิจประจำที่ไม่ต้องใช้งบประมาณ') || val.includes('Routen') || val.includes('Routine');
+  if (isRoutine) {
+    const budgetTypeSelect = document.getElementById('add-plan-budget-type');
+    if (budgetTypeSelect) {
+      for (let i = 0; i < budgetTypeSelect.options.length; i++) {
+        if (budgetTypeSelect.options[i].value === 'ไม่ใช้งบประมาณ') {
+          budgetTypeSelect.selectedIndex = i;
+          break;
+        }
+      }
+      onPlanBudgetTypeChange('ไม่ใช้งบประมาณ');
+    }
+  }
+}
+window.onAddPlanOperationTypeChange = onAddPlanOperationTypeChange;
 
 function onAddPlanExpenseCategoryChange() {
-  const expCatSelect = document.getElementById('add-plan-expense-category');
+  const expCatInput = document.getElementById('add-plan-expense-category');
   const targetGroupSelect = document.getElementById('add-plan-target-group');
   const divDistricts = document.getElementById('div-target-group-districts');
   const reqLabel = document.getElementById('label-add-plan-target-group-req');
-  if (!expCatSelect || !targetGroupSelect) return;
+  if (!targetGroupSelect) return;
 
-  const val = expCatSelect.value;
-  if (val === 'จัดสรรให้พื้นที่') {
+  const val = (expCatInput ? expCatInput.value : '') || '';
+  if (val.includes('จัดสรรให้พื้นที่')) {
     targetGroupSelect.required = true;
     if (reqLabel) reqLabel.classList.remove('hidden');
     if (divDistricts) divDistricts.classList.remove('hidden');
@@ -4888,6 +5704,7 @@ function openAddPlanModal() {
 
     // Populate Dropdowns
     populateAddPlanDropdowns();
+    clearMultiSelectSelection('plan-expense-cat');
 
     modal.classList.remove('hidden');
     modal.style.display = 'flex';
@@ -4927,12 +5744,13 @@ function editActionPlan(id) {
   if (plan.project_no && document.getElementById('add-plan-project-no')) {
     document.getElementById('add-plan-project-no').value = plan.project_no;
   }
-  if (plan.workgroup) document.getElementById('add-plan-workgroup').value = plan.workgroup;
-  if (plan.plan_name) document.getElementById('add-plan-plan-name').value = plan.plan_name;
+  setWorkgroupDropdown(plan.workgroup || plan.department_name, plan.c_department_id);
+  setPlanNameDropdown(plan.plan_name || plan.c_plan_name, plan.c_plan_id);
   if (plan.project_name) document.getElementById('add-plan-project-name').value = plan.project_name;
   if (plan.main_activity) document.getElementById('add-plan-main-activity').value = plan.main_activity;
   if (plan.sub_activity) document.getElementById('add-plan-sub-activity').value = plan.sub_activity;
-  if (plan.budget_code && document.getElementById('add-plan-budget-code')) document.getElementById('add-plan-budget-code').value = plan.budget_code;
+  if (document.getElementById('add-plan-budget-code')) document.getElementById('add-plan-budget-code').value = plan.budget_code || '';
+  if (document.getElementById('add-plan-activity-code')) document.getElementById('add-plan-activity-code').value = plan.activity_code || '';
   if (plan.budget_type_name) {
     document.getElementById('add-plan-budget-type').value = plan.budget_type_name;
     onPlanBudgetTypeChange(plan.budget_type_name, plan.budget_source);
@@ -4941,7 +5759,27 @@ function editActionPlan(id) {
   }
   if (plan.approved_plan_budget !== undefined) document.getElementById('add-plan-approved-plan-budget').value = plan.approved_plan_budget;
   if (plan.approved_budget !== undefined) document.getElementById('add-plan-approved-budget').value = plan.approved_budget;
-  if (plan.expense_category) document.getElementById('add-plan-expense-category').value = plan.expense_category;
+  if (document.getElementById('add-plan-operation-type')) {
+    let procVal = plan.operation_type || plan.c_process_name || '';
+    if (!procVal && (plan.budget_type_name === 'ไม่ใช้งบประมาณ' || plan.budget_source === 'ไม่ใช้งบประมาณ')) {
+      const procSelect = document.getElementById('add-plan-operation-type');
+      if (procSelect) {
+        for (let i = 0; i < procSelect.options.length; i++) {
+          const optVal = procSelect.options[i].value;
+          if (optVal.includes('ภารกิจประจำที่ไม่ต้องใช้งบประมาณ') || optVal.includes('Routen') || optVal.includes('Routine')) {
+            procVal = procSelect.options[i].value;
+            break;
+          }
+        }
+      }
+    }
+    document.getElementById('add-plan-operation-type').value = procVal;
+  }
+  if (plan.expense_category) {
+    setMultiSelectValues('plan-expense-cat', plan.expense_category);
+  } else {
+    clearMultiSelectSelection('plan-expense-cat');
+  }
   if (plan.responsible_person) document.getElementById('add-plan-responsible-person').value = plan.responsible_person;
   if (plan.budget_details) document.getElementById('add-plan-budget-details').value = plan.budget_details;
   if (plan.target_group) document.getElementById('add-plan-target-group').value = plan.target_group;
@@ -4978,9 +5816,7 @@ function editActionPlan(id) {
     google.script.run
       .withSuccessHandler((res) => {
         if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
-          const expCatSelect = document.getElementById('add-plan-expense-category');
-          if (expCatSelect) expCatSelect.value = 'จัดสรรให้พื้นที่';
-          onAddPlanExpenseCategoryChange();
+          setMultiSelectValues('plan-expense-cat', 'จัดสรรให้พื้นที่');
 
           const preset = {};
           const activeClass = ['bg-emerald-600', 'text-white', 'font-bold', 'border-emerald-600', 'shadow-2xs'];
@@ -5026,7 +5862,7 @@ function submitAddPlanForm(e) {
   const expCatVal = document.getElementById('add-plan-expense-category').value.trim();
   let targetGroupVal = document.getElementById('add-plan-target-group').value;
 
-  if (expCatVal === 'จัดสรรให้พื้นที่') {
+  if (expCatVal.includes('จัดสรรให้พื้นที่')) {
     const districtsStr = getSelectedAddPlanDistrictsString();
     targetGroupVal = districtsStr || 'จัดสรรให้พื้นที่';
   } else if (targetGroupVal === 'อื่นๆ โปรดระบุ...') {
@@ -5053,8 +5889,8 @@ function submitAddPlanForm(e) {
   const approvedBudget = Number(document.getElementById('add-plan-approved-budget').value) || 0;
   const districtAllocList = getSelectedDistrictAllocationsPayload();
 
-  // Strict Validation Check when expense_category === 'จัดสรรให้พื้นที่'
-  if (expCatVal === 'จัดสรรให้พื้นที่') {
+  // Strict Validation Check when expense_category includes 'จัดสรรให้พื้นที่'
+  if (expCatVal.includes('จัดสรรให้พื้นที่')) {
     const selectedDistricts = getSelectedAddPlanDistrictsArray();
     if (selectedDistricts.length === 0) {
       showNotification('error', 'กรุณาคลิกเลือกอำเภอที่จัดสรรให้อย่างน้อย 1 อำเภอ (ปุ่มสีเขียว)');
@@ -5080,6 +5916,10 @@ function submitAddPlanForm(e) {
     }
   }
 
+  const procSelect = document.getElementById('add-plan-operation-type');
+  const procVal = procSelect ? procSelect.value.trim() : '';
+  const procObj = (state.masterLookups.processes || []).find(p => (p.process_name || '').trim() === procVal);
+
   const payload = {
     fiscal_year: Number(document.getElementById('add-plan-fiscal-year').value.trim()) || getCurrentFiscalYear(),
     project_no: (document.getElementById('add-plan-project-no') ? document.getElementById('add-plan-project-no').value.trim() : ''),
@@ -5098,6 +5938,8 @@ function submitAddPlanForm(e) {
     activity_code: (document.getElementById('add-plan-activity-code') ? document.getElementById('add-plan-activity-code').value.trim() : ''),
     approved_plan_budget: Number(document.getElementById('add-plan-approved-plan-budget').value) || 0,
     approved_budget: Number(document.getElementById('add-plan-approved-budget').value) || 0,
+    operation_type: procVal || null,
+    c_process_id: procObj ? procObj.id : null,
     expense_category: expCatVal,
     target_months: document.getElementById('add-plan-target-months').value.trim(),
     target_group: targetGroupVal,
@@ -5142,24 +5984,34 @@ function submitAddPlanForm(e) {
 }
 
 state.parsedExcelRows = [];
+state.excelImportState = { rows: [], statusFilter: 'all', searchKw: '', isImporting: false };
 
 function openImportExcelModal() {
   console.log('openImportExcelModal triggered');
   const modal = document.getElementById('modal-import-excel');
   if (modal) {
     state.parsedExcelRows = [];
+    state.excelImportState = { rows: [], statusFilter: 'all', searchKw: '', isImporting: false };
     const info = document.getElementById('excel-preview-info');
     const btn = document.getElementById('btn-submit-import');
     const input = document.getElementById('excel-file-input');
     const previewContainer = document.getElementById('excel-preview-table-container');
     const previewTbody = document.getElementById('excel-preview-tbody');
     const previewSummary = document.getElementById('excel-preview-summary');
+    const progressEl = document.getElementById('excel-import-progress');
+    const searchEl = document.getElementById('excel-preview-search');
+    const selCountEl = document.getElementById('excel-selected-count');
+    const selBudgetEl = document.getElementById('excel-selected-budget');
     if (info) info.classList.add('hidden');
     if (btn) btn.disabled = true;
     if (input) input.value = '';
     if (previewContainer) previewContainer.classList.add('hidden');
     if (previewTbody) previewTbody.innerHTML = '';
     if (previewSummary) previewSummary.classList.add('hidden');
+    if (progressEl) progressEl.classList.add('hidden');
+    if (searchEl) searchEl.value = '';
+    if (selCountEl) selCountEl.innerText = '0';
+    if (selBudgetEl) selBudgetEl.innerText = '0.00';
     modal.classList.remove('hidden');
     modal.style.display = 'flex';
   } else {
@@ -5491,7 +6343,7 @@ function applyAllocateFilters() {
     if (wg && p.workgroup !== wg) return false;
     if (bt && (p.budget_type_name || p.budget_type) !== bt) return false;
     if (bs && p.budget_source !== bs) return false;
-    if (dt && item.allocation_date !== dt) return false;
+    if (dt && getRecordDateKey(item.created_at, item.allocation_date) !== dt) return false;
     if (doc && !(item.document_no || '').toLowerCase().includes(doc)) return false;
 
     if (kw) {
@@ -5505,10 +6357,10 @@ function applyAllocateFilters() {
     return true;
   });
 
-  // Sort Descending by Date (มากไปน้อย - วันที่ล่าสุดอยู่บนสุด)
+  // Sort Descending by Record Date (วันที่บันทึกข้อมูลล่าสุดอยู่บนสุด)
   filteredAllocationsList.sort((a, b) => {
-    const dA = new Date(a.allocation_date || a.created_at || 0).getTime();
-    const dB = new Date(b.allocation_date || b.created_at || 0).getTime();
+    const dA = new Date(a.created_at || a.allocation_date || 0).getTime();
+    const dB = new Date(b.created_at || b.allocation_date || 0).getTime();
     return dB - dA;
   });
 
@@ -5641,9 +6493,17 @@ function renderAllocateTable() {
       ? `<div class="flex flex-wrap items-center gap-1.5 mb-1">${projNoTag}${budgetTypeTag}${budgetSourceTag}</div>`
       : '';
 
+    const recDateDisplay = formatDateThai(item.created_at || item.allocation_date);
+    const recTimeDisplay = item.created_at ? formatTimeThai(item.created_at) : '';
+    const docDateSub = item.allocation_date ? `<div class="text-[10px] text-slate-400 font-normal mt-0.5">ลงวันที่: ${formatDateThai(item.allocation_date)}</div>` : '';
+
     return `
       <tr class="hover:bg-slate-50 transition">
-        <td class="py-2.5 px-3 font-body font-semibold text-slate-700">${formatDateThai(item.allocation_date)}</td>
+        <td class="py-2.5 px-3 font-body font-semibold text-slate-700 whitespace-nowrap">
+          <div>${recDateDisplay}</div>
+          ${recTimeDisplay ? `<div class="text-[10px] text-slate-400 font-normal">${recTimeDisplay}</div>` : ''}
+          ${docDateSub}
+        </td>
         <td class="py-2.5 px-3 space-y-0.5">
           ${topBadges}
           <div class="font-bold text-slate-800 leading-snug">${escapeHtml(proj.project_name || '-')}</div>
@@ -5693,7 +6553,7 @@ function exportAllocationsToExcel() {
     const p = item.m_actionplan || {};
     const row = [
       index + 1,
-      `"${item.allocation_date || ''}"`,
+      `"${formatDateThai(item.created_at || item.allocation_date)}"`,
       `"${p.project_code || ''}"`,
       `"${(p.project_name || '').replace(/"/g, '""')}"`,
       `"${(p.workgroup || '').replace(/"/g, '""')}"`,
@@ -6443,6 +7303,13 @@ function renderLoanTransactionPageWithData(container) {
     return true;
   });
 
+  // เรียงลำดับตามวันที่บันทึกข้อมูลล่าสุดอยู่บนสุด (created_at DESC)
+  filteredList.sort((a, b) => {
+    const dA = new Date(a.created_at || a.loan_date || 0).getTime();
+    const dB = new Date(b.created_at || b.loan_date || 0).getTime();
+    return dB - dA;
+  });
+
   // 2. คำนวณยอดรวมสถิติ
   let totalLoanAmt = 0;
   let totalClearedAmt = 0;
@@ -6654,15 +7521,25 @@ function renderLoanTransactionPageWithData(container) {
                 }
 
                 const trClass = (idx % 2 === 0) ? 'bg-white' : 'bg-slate-50/50';
+                const loanRecDate = formatDateThai(item.created_at || item.loan_date);
+                const loanRecTime = item.created_at ? formatTimeThai(item.created_at) : '';
+                const loanContractDateSub = item.loan_date ? `<span class="block text-[9px] text-slate-400 font-normal mt-0.5">สัญญา: ${formatDateThai(item.loan_date)}</span>` : '';
                 return `
                   <tr class="${trClass} hover:bg-slate-50 transition-colors">
                     <td class="py-3 px-4 text-center font-mono text-slate-400">${startIdx + idx + 1}</td>
-                    <td class="py-3 px-3 text-slate-700 font-medium whitespace-nowrap">${formatDateThai(item.loan_date)}${limitText}</td>
+                    <td class="py-3 px-3 text-slate-700 font-medium whitespace-nowrap">
+                      <div>${loanRecDate}</div>
+                      ${loanRecTime ? `<span class="block text-[9px] text-slate-400 font-normal">${loanRecTime}</span>` : ''}
+                      ${loanContractDateSub}${limitText}
+                    </td>
                     <td class="py-3 px-4">
                       <div class="flex flex-wrap gap-1 mb-1">
                         <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[9px] font-mono font-bold">ลำดับ: ${escapeHtml(proj.project_no || '-')}</span>
                         <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[9px]">${escapeHtml(proj.budget_type_name || '-')}</span>
                         <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px]">${escapeHtml(proj.budget_source || '-')}</span>
+                        ${item.requesting_workgroup
+                          ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-bold"><i class="fa-solid fa-building-user mr-0.5"></i>ผู้ยืม: ${escapeHtml(item.requesting_workgroup)}</span>`
+                          : (isSharedTravelPoolActivity(proj) ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-bold"><i class="fa-solid fa-circle-exclamation mr-0.5"></i>ยังไม่ระบุกลุ่มงานผู้ยืม</span>` : '')}
                       </div>
                       <div class="font-semibold text-slate-800 text-[11px] leading-tight">${escapeHtml(proj.project_name || '-')}</div>
                       <div class="text-[10px] text-slate-500 mt-0.5 font-body leading-tight">
@@ -6767,7 +7644,7 @@ function exportLoansToExcel() {
 
     const row = [
       idx + 1,
-      `"${formatDateThai(item.loan_date)}"`,
+      `"${formatDateThai(item.created_at || item.loan_date)}"`,
       `"${proj.project_no || '-'}"`,
       `"${(proj.project_name || '').replace(/"/g, '""')}"`,
       `"${(proj.main_activity || '').replace(/"/g, '""')}"`,
@@ -6874,6 +7751,65 @@ function changeLoanPageSize(newSize) {
 // MODAL: ADD LOAN LOGIC (การยืมเงินใหม่ - CASCADING & LIVE PREVIEW)
 // ========================================================
 
+function isSharedTravelPoolActivity(planItem) {
+  if (!planItem) return false;
+  const proj = String(planItem.project_name || '').trim();
+  const act = String(planItem.main_activity || '').trim();
+  return proj.includes('พัฒนาและเพิ่มพูนทักษะบุคลากรตามสมรรถนะ') && act.includes('การไปราชการของบุคลากรในสังกัด');
+}
+
+function getWorkgroupOptionsList() {
+  const set = new Set();
+  if (state.masterLookups && Array.isArray(state.masterLookups.departments)) {
+    state.masterLookups.departments.forEach(d => {
+      const name = (typeof d === 'string') ? d : (d.department_name || d.name || '');
+      if (name && name.trim()) set.add(name.trim());
+    });
+  }
+  if (set.size === 0 && Array.isArray(state.actionPlans)) {
+    state.actionPlans.forEach(p => {
+      if (p.workgroup && p.workgroup.trim()) set.add(p.workgroup.trim());
+    });
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'th'));
+}
+
+function populateRequestingWorkgroupSelect(selectId, selectedVal) {
+  const el = document.getElementById(selectId);
+  if (!el) return;
+  const list = getWorkgroupOptionsList();
+  let html = '<option value="">-- เลือกกลุ่มงานที่ขอเบิกจ่าย / ยืมเงิน --</option>';
+  list.forEach(wg => {
+    html += `<option value="${escapeHtml(wg)}">${escapeHtml(wg)}</option>`;
+  });
+  el.innerHTML = html;
+  if (selectedVal) {
+    if (!list.includes(selectedVal)) {
+      const opt = document.createElement('option');
+      opt.value = selectedVal;
+      opt.text = selectedVal;
+      el.appendChild(opt);
+    }
+    el.value = selectedVal;
+  }
+}
+
+function toggleRequestingWorkgroupField(mode, planItem, presetWorkgroup) {
+  const container = document.getElementById(`container-add-${mode}-requesting-workgroup`);
+  const select = document.getElementById(`add-${mode}-requesting-workgroup`);
+  if (!container || !select) return;
+  const isShared = isSharedTravelPoolActivity(planItem);
+  if (isShared) {
+    populateRequestingWorkgroupSelect(`add-${mode}-requesting-workgroup`, presetWorkgroup !== undefined ? presetWorkgroup : select.value);
+    container.classList.remove('hidden');
+    select.required = true;
+  } else {
+    container.classList.add('hidden');
+    select.required = false;
+    select.value = '';
+  }
+}
+
 let rawLoanProjects = [];
 
 function renderLoanProjectSelectOptions(plansList) {
@@ -6938,6 +7874,7 @@ function onLoanProjectSelected(groupKey) {
   if (infoBox) infoBox.classList.add('hidden');
   if (alertBox) alertBox.classList.add('hidden');
   if (subActContainer) subActContainer.classList.add('hidden');
+  toggleRequestingWorkgroupField('loan', null, '');
   if (subActSelect) {
     subActSelect.value = '';
     subActSelect.disabled = true;
@@ -7034,11 +7971,14 @@ function onLoanActivitySelected(actId) {
   if (!actId) {
     if (infoBox) infoBox.classList.add('hidden');
     if (alertBox) alertBox.classList.add('hidden');
+    toggleRequestingWorkgroupField('loan', null, '');
     return;
   }
 
   const selectedItem = rawLoanProjects.find(p => String(p.id) === String(actId));
   if (!selectedItem) return;
+
+  toggleRequestingWorkgroupField('loan', selectedItem);
 
   if (infoBox) infoBox.classList.remove('hidden');
 
@@ -7159,6 +8099,7 @@ function openAddLoanModal(targetId) {
   if (alertBox) alertBox.classList.add('hidden');
   const subActContainer = document.getElementById('add-loan-sub-act-container');
   if (subActContainer) subActContainer.classList.add('hidden');
+  toggleRequestingWorkgroupField('loan', null, '');
 
   // โหลดประเภทการยืม (Loan Types) จาก Master Data
   const typeSelect = document.getElementById('add-loan-type');
@@ -7247,6 +8188,7 @@ function submitAddLoanForm(e) {
   const type = document.getElementById('add-loan-type')?.value;
   const details = document.getElementById('add-loan-details')?.value;
   const remark = document.getElementById('add-loan-remark')?.value;
+  const requestingWorkgroup = document.getElementById('add-loan-requesting-workgroup')?.value?.trim() || '';
 
   if (!projectId) {
     showNotification('warning', 'กรุณาเลือกโครงการและกิจกรรมให้ครบถ้วน');
@@ -7264,6 +8206,11 @@ function submitAddLoanForm(e) {
   // เช็ควงเงินคงเหลือฝั่งหน้าบ้าน
   const targetProj = rawLoanProjects.find(p => String(p.id) === String(projectId));
   if (targetProj) {
+    if (isSharedTravelPoolActivity(targetProj) && !requestingWorkgroup) {
+      showNotification('warning', 'กรุณาเลือกกลุ่มงานที่ขอยืมเงินสำหรับกิจกรรม 4. การไปราชการของบุคลากรในสังกัด');
+      document.getElementById('add-loan-requesting-workgroup')?.focus();
+      return;
+    }
     const alloc = Number(targetProj.approved_budget) || 0;
     const spent = Number(targetProj.spent) || 0;
     const loan = Number(targetProj.loan) || 0;
@@ -7284,6 +8231,7 @@ function submitAddLoanForm(e) {
     loan_duration_days: duration,
     loan_type: type,
     loan_details: details,
+    requesting_workgroup: requestingWorkgroup || null,
     remark: remark
   };
 
@@ -7789,6 +8737,126 @@ function submitUnlockClearLoanForm(e) {
     .unlockAndEditClearedLoan(payload);
 }
 
+function normalizeImportCompare(str) {
+  return (str === null || str === undefined ? '' : String(str))
+    .toLowerCase()
+    .replace(/ปีงบประมาณ(\s*พ\.?ศ\.?)?\s*25\d{2}/g, '')
+    .replace(/ประจำปี(\s*พ\.?ศ\.?)?\s*25\d{2}/g, '')
+    .replace(/จังหวัดเลย/g, '')
+    .replace(/[\s\u200B-\u200D\uFEFF().,\-_/]+/g, '');
+}
+
+function getTrigramSimilarity(s1, s2) {
+  if (!s1 || !s2) return 0;
+  if (s1 === s2) return 1;
+  if (s1.length < 4 || s2.length < 4) return s1 === s2 ? 1 : 0;
+  const build = (str) => {
+    const set = new Set();
+    for (let i = 0; i <= str.length - 3; i++) set.add(str.slice(i, i + 3));
+    return set;
+  };
+  const a = build(s1);
+  const b = build(s2);
+  let inter = 0;
+  a.forEach(t => { if (b.has(t)) inter++; });
+  return (2 * inter) / (a.size + b.size);
+}
+
+function isSameProjectForImport(excelRow, dbRow) {
+  const eProj = normalizeImportCompare(excelRow.project_name || excelRow['โครงการ']);
+  const dProj = normalizeImportCompare(dbRow.project_name);
+  if (!eProj || !dProj) return false;
+  if (eProj === dProj) return true;
+
+  const eFull = String(excelRow.project_name || excelRow['โครงการ'] || '') + ' ' + String(excelRow.main_activity || excelRow['กิจกรรมหลัก'] || '') + ' ' + String(excelRow.sub_activity || excelRow['กิจกรรมย่อย'] || '');
+  const dFull = String(dbRow.project_name || '');
+  if (dFull.includes('TO BE NUMBER ONE') && (eFull.includes('TO BE NUMBER ONE') || eFull.includes('การเสริมสร้างความมั่นคงความปลอดภัยในชีวิต') || String(excelRow.project_name || excelRow['โครงการ'] || '').includes('การเสริมสร้างความมั่นคง ความปลอดภัยในชีวิต'))) return true;
+  if (dFull.includes('พัฒนาคุณภาพงานบัญชีหน่วยบริการ') && eFull.includes('พัฒนาคุณภาพงานบัญชีหน่วยบริการ')) return true;
+  if (dFull.includes('ศูนย์จัดเก็บรายได้') && dFull.includes('ประชุมเชิงปฏิบัติการ') && eFull.includes('ศูนย์จัดเก็บรายได้') && eFull.includes('ประชุมเชิงปฏิบัติการ')) return true;
+  if (dFull.includes('เพิ่มพูนทักษะบุคลากร') && eFull.includes('เพิ่มพูนทักษะบุคลากร')) return true;
+  return false;
+}
+
+function isSameActivityForImport(excelRow, dbRow) {
+  const aMain = normalizeImportCompare(excelRow.main_activity || excelRow['กิจกรรมหลัก']);
+  const aSub = normalizeImportCompare(excelRow.sub_activity || excelRow['กิจกรรมย่อย']);
+  const dMain = normalizeImportCompare(dbRow.main_activity);
+  const dSub = normalizeImportCompare(dbRow.sub_activity);
+
+  const matchPart = (x, y) => {
+    if (!x || !y) return false;
+    if (x === y || x.includes(y) || y.includes(x)) return true;
+    return getTrigramSimilarity(x, y) >= 0.65;
+  };
+  if (matchPart(aSub, dSub)) return true;
+  if (!aSub && !dSub && matchPart(aMain, dMain)) return true;
+  if (matchPart(aSub, dMain)) return true;
+  if (!aSub && matchPart(aMain, dSub)) return true;
+  if (aSub.includes('เทิดพระเกียรติ') && dMain.includes('เทิดพระเกียรติ')) return true;
+  if (aMain.includes('ศูนย์จัดเก็บรายได้') && dMain.includes('ศูนย์จัดเก็บรายได้')) return true;
+  if (aMain.includes('ปิดงวดบัญชี') && dMain.includes('ปิดงวดบัญชี')) return true;
+  return false;
+}
+
+function classifyExcelRowsAgainstDb(rawRows, dbRows) {
+  const seenFileActKeys = new Set();
+  const dbByFy = new Map();
+  (dbRows || []).forEach(dr => {
+    const fy = String(dr.fiscal_year || '');
+    if (!dbByFy.has(fy)) dbByFy.set(fy, []);
+    dbByFy.get(fy).push(dr);
+  });
+
+  return rawRows.map((row, idx) => {
+    const fy = String(row.fiscal_year || row['ปีงบประมาณ'] || getCurrentFiscalYear());
+    const fyDbRows = dbByFy.get(fy) || [];
+    const projMatches = fyDbRows.filter(dr => isSameProjectForImport(row, dr));
+
+    let status = 'new';
+    let reason = 'รายการใหม่ พร้อมนำเข้า';
+    let matchedDb = null;
+
+    if (projMatches.length > 0) {
+      const actHit = projMatches.find(dr => isSameActivityForImport(row, dr));
+      if (actHit) {
+        status = 'dup_activity';
+        matchedDb = actHit;
+        const alloc = Number(actHit.approved_budget) || 0;
+        const spent = Number(actHit.spent) || 0;
+        const loan = Number(actHit.loan) || 0;
+        reason = `ซ้ำในระบบแล้ว (จัดสรร: ${formatNum(alloc)} | เบิก/ยืม: ${formatNum(spent + loan)})`;
+      } else {
+        status = 'proj_exists';
+        matchedDb = projMatches[0];
+        reason = `มีโครงการนี้ในระบบแล้ว (${projMatches.length} กิจกรรมใน DB) แต่กิจกรรมย่อยนี้ยังไม่ตรงกัน`;
+      }
+    }
+
+    // Intra-file duplicate detection (must also match budget source & budget amount to allow multi-source splits)
+    const fileKey = fy + '||' +
+      normalizeImportCompare(row.workgroup || row['กลุ่มงาน']) + '||' +
+      normalizeImportCompare(row.project_name || row['โครงการ']) + '||' +
+      normalizeImportCompare(row.main_activity || row['กิจกรรมหลัก']) + '||' +
+      normalizeImportCompare(row.sub_activity || row['กิจกรรมย่อย']) + '||' +
+      normalizeImportCompare(row.budget_source || row['แหล่งงบประมาณ']) + '||' +
+      String(row.approved_plan_budget !== undefined && row.approved_plan_budget !== '' ? row.approved_plan_budget : (row['อนุมัติตามแผน'] || '0'));
+    if (status === 'new' && seenFileActKeys.has(fileKey)) {
+      status = 'dup_activity';
+      reason = 'รายการซ้ำกับแถวก่อนหน้าในไฟล์ Excel นี้';
+    }
+    seenFileActKeys.add(fileKey);
+
+    return {
+      index: idx,
+      raw: row,
+      status: status,
+      reason: reason,
+      matchedDb: matchedDb,
+      selected: status === 'new'
+    };
+  });
+}
+
 function handleExcelFileSelected(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -7803,16 +8871,38 @@ function handleExcelFileSelected(e) {
       const jsonRows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
 
       state.parsedExcelRows = jsonRows;
-
       document.getElementById('excel-filename').innerText = file.name;
       document.getElementById('excel-row-count').innerText = jsonRows.length.toLocaleString();
       document.getElementById('excel-preview-info').classList.remove('hidden');
-      document.getElementById('btn-submit-import').disabled = !jsonRows.length;
 
-      // Render Preview Table
-      renderExcelPreviewTable(jsonRows);
+      const finishClassify = (dbRows) => {
+        state.excelImportState = {
+          rows: classifyExcelRowsAgainstDb(jsonRows, dbRows),
+          statusFilter: 'all',
+          searchKw: '',
+          isImporting: false
+        };
+        updateExcelDuplicateCounts();
+        filterExcelPreviewByStatus('all');
+        showNotification('success', 'อ่านไฟล์และตรวจสอบรายการซ้ำสำเร็จ: ' + jsonRows.length.toLocaleString() + ' แถว');
+      };
 
-      showNotification('success', 'อ่านไฟล์ Excel สำเร็จ พบ ' + jsonRows.length + ' รายการพร้อมนำเข้า');
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        showLoading(true);
+        google.script.run
+          .withSuccessHandler((res) => {
+            showLoading(false);
+            const dbRows = (res && res.success && Array.isArray(res.data)) ? res.data : (state.actionPlans || []);
+            finishClassify(dbRows);
+          })
+          .withFailureHandler(() => {
+            showLoading(false);
+            finishClassify(state.actionPlans || []);
+          })
+          .getExistingActionPlansForDuplicateCheck('all');
+      } else {
+        finishClassify(state.actionPlans || []);
+      }
     } catch (err) {
       console.error('Error parsing Excel:', err);
       showNotification('error', 'ไม่สามารถอ่านไฟล์ Excel ได้: ' + err.message);
@@ -7821,7 +8911,126 @@ function handleExcelFileSelected(e) {
   reader.readAsArrayBuffer(file);
 }
 
-function renderExcelPreviewTable(rows) {
+function getVisibleExcelImportRows() {
+  const st = state.excelImportState || { rows: [], statusFilter: 'all', searchKw: '' };
+  const kw = (st.searchKw || '').toLowerCase().trim();
+  return (st.rows || []).filter(item => {
+    if (st.statusFilter !== 'all' && item.status !== st.statusFilter) return false;
+    if (kw) {
+      const r = item.raw || {};
+      const hay = [
+        r.workgroup || r['กลุ่มงาน'],
+        r.project_no || r['ลำดับโครงการ'],
+        r.project_name || r['โครงการ'],
+        r.main_activity || r['กิจกรรมหลัก'],
+        r.sub_activity || r['กิจกรรมย่อย']
+      ].join(' ').toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
+}
+
+function updateExcelDuplicateCounts() {
+  const rows = (state.excelImportState && state.excelImportState.rows) || [];
+  let cNew = 0, cProj = 0, cDup = 0;
+  rows.forEach(item => {
+    if (item.status === 'new') cNew++;
+    else if (item.status === 'proj_exists') cProj++;
+    else if (item.status === 'dup_activity') cDup++;
+  });
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val.toLocaleString(); };
+  setTxt('excel-cnt-all', rows.length);
+  setTxt('excel-cnt-new', cNew);
+  setTxt('excel-cnt-proj', cProj);
+  setTxt('excel-cnt-dup', cDup);
+  updateExcelSelectionStats();
+}
+
+function parseExcelRowAmount(row, primaryKey, fallbackKey) {
+  const val = (row[primaryKey] !== undefined && row[primaryKey] !== '') ? row[primaryKey] : row[fallbackKey];
+  return Number(String(val === undefined || val === null ? '' : val).replace(/,/g, '').trim()) || 0;
+}
+
+function updateExcelSelectionStats() {
+  const rows = (state.excelImportState && state.excelImportState.rows) || [];
+  let selectedCount = 0;
+  let selectedBudget = 0;
+  rows.forEach(r => {
+    if (r.selected) {
+      selectedCount++;
+      const rowObj = r.raw || {};
+      const alloc = parseExcelRowAmount(rowObj, 'approved_budget', 'จัดสรร');
+      const plan = parseExcelRowAmount(rowObj, 'approved_plan_budget', 'อนุมัติตามแผน');
+      selectedBudget += (alloc > 0 ? alloc : plan);
+    }
+  });
+  const selEl = document.getElementById('excel-selected-count');
+  if (selEl) selEl.innerText = selectedCount.toLocaleString();
+  const selBudgetEl = document.getElementById('excel-selected-budget');
+  if (selBudgetEl) selBudgetEl.innerText = selectedBudget.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const submitBtn = document.getElementById('btn-submit-import');
+  if (submitBtn) submitBtn.disabled = selectedCount === 0 || (state.excelImportState && state.excelImportState.isImporting);
+
+  const visible = getVisibleExcelImportRows();
+  const selectAllEl = document.getElementById('excel-select-all-visible');
+  if (selectAllEl) {
+    selectAllEl.checked = visible.length > 0 && visible.every(r => r.selected);
+  }
+}
+
+function filterExcelPreviewByStatus(status) {
+  if (!state.excelImportState) return;
+  state.excelImportState.statusFilter = status || 'all';
+  document.querySelectorAll('.excel-dup-filter-btn').forEach(btn => {
+    const f = btn.getAttribute('data-dup-filter');
+    if (f === state.excelImportState.statusFilter) {
+      btn.classList.add('ring-2', 'ring-offset-1', 'ring-slate-500');
+    } else {
+      btn.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-500');
+    }
+  });
+  renderExcelPreviewTable();
+}
+window.filterExcelPreviewByStatus = filterExcelPreviewByStatus;
+
+function filterExcelPreviewSearch(val) {
+  if (!state.excelImportState) return;
+  state.excelImportState.searchKw = val || '';
+  renderExcelPreviewTable();
+}
+window.filterExcelPreviewSearch = filterExcelPreviewSearch;
+
+function toggleExcelRowSelect(idx, checked) {
+  const item = (state.excelImportState && state.excelImportState.rows || []).find(r => r.index === idx);
+  if (item) {
+    item.selected = !!checked;
+    updateExcelSelectionStats();
+  }
+}
+window.toggleExcelRowSelect = toggleExcelRowSelect;
+
+function toggleSelectAllVisibleExcelRows(checked) {
+  const visible = getVisibleExcelImportRows();
+  visible.forEach(item => { item.selected = !!checked; });
+  renderExcelPreviewTable();
+  updateExcelSelectionStats();
+}
+window.toggleSelectAllVisibleExcelRows = toggleSelectAllVisibleExcelRows;
+
+function selectExcelRowsByMode(mode) {
+  const rows = (state.excelImportState && state.excelImportState.rows) || [];
+  rows.forEach(item => {
+    if (mode === 'new_only') item.selected = (item.status === 'new');
+    else if (mode === 'new_and_proj') item.selected = (item.status === 'new' || item.status === 'proj_exists');
+    else item.selected = false;
+  });
+  renderExcelPreviewTable();
+  updateExcelSelectionStats();
+}
+window.selectExcelRowsByMode = selectExcelRowsByMode;
+
+function renderExcelPreviewTable() {
   const tbody = document.getElementById('excel-preview-tbody');
   const container = document.getElementById('excel-preview-table-container');
   const summary = document.getElementById('excel-preview-summary');
@@ -7829,48 +9038,100 @@ function renderExcelPreviewTable(rows) {
   if (!tbody || !container) return;
 
   tbody.innerHTML = '';
-  const totalRows = rows.length;
-  const displayRows = rows; // แสดงทั้งหมด ผู้ใช้เลื่อนดูได้
+  const allRows = (state.excelImportState && state.excelImportState.rows) || [];
+  const visibleRows = getVisibleExcelImportRows();
+  const frag = document.createDocumentFragment();
 
-  displayRows.forEach((row, idx) => {
+  visibleRows.forEach((item) => {
+    const row = item.raw || {};
+    const idx = item.index;
     const fiscalYear = row.fiscal_year || row['ปีงบประมาณ'] || '-';
     const workgroup = row.workgroup || row['กลุ่มงาน'] || '-';
-    const planName = row.plan_name || row['แผนงาน'] || '-';
-    const projectNo = row.project_no || row['ลำดับโครงการ'] || row['ลำดับ'] || '-';
+    const categoryName = row.category_name || row['หมวด'] || row['รหัสหมวด'] || '';
+    const planName = row.plan_name || row['แผนงาน'] || '';
+    const projectNo = row.project_no || row['ลำดับโครงการ'] || row['ลำดับ'] || '';
     const projectName = row.project_name || row['โครงการ'] || '-';
-    const mainActivity = row.main_activity || row['กิจกรรมหลัก'] || '-';
-    const budgetType = row.budget_type_name || row['ประเภทงบ'] || '-';
-    const budgetSource = row.budget_source || row['แหล่งงบประมาณ'] || '-';
-    const planBudget = Number(row.approved_plan_budget || row['อนุมัติตามแผน']) || 0;
-    const allocBudget = Number(row.approved_budget || row['จัดสรร']) || 0;
+    const mainActivity = row.main_activity || row['กิจกรรมหลัก'] || '';
+    const subActivity = row.sub_activity || row['กิจกรรมย่อย'] || '';
+    const budgetType = row.budget_type_name || row['ประเภทงบ'] || row['ประเภทงบประมาณ'] || '-';
+    const budgetSource = row.budget_source || row['แหล่งงบประมาณ'] || row['แหล่งงบ'] || '';
+    const budgetCode = row.budget_code || row['รหัสงบประมาณ'] || '';
+    const actCode = row.activity_code || row['รหัสกิจกรรม'] || '';
+    const planBudget = parseExcelRowAmount(row, 'approved_plan_budget', 'อนุมัติตามแผน');
+    const allocBudget = parseExcelRowAmount(row, 'approved_budget', 'จัดสรร');
+    const targetMonths = row.target_months || row['เดือนที่ดำเนินการ'] || '';
     const respPerson = row.responsible_person || row['ผู้รับผิดชอบ'] || '-';
 
-    const trClass = idx % 2 === 0 ? 'bg-white' : 'bg-slate-50';
+    let rowBg = idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70';
+    let badgeHtml = `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-menu font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">🟢 ใหม่</span>`;
+    let reasonNoteHtml = '';
+    if (item.status === 'dup_activity') {
+      rowBg = 'bg-rose-50/90';
+      badgeHtml = `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-menu font-bold bg-rose-100 text-rose-800 border border-rose-300 whitespace-nowrap">🔴 ซ้ำกิจกรรม</span>`;
+      reasonNoteHtml = `<div class="mt-1 px-2 py-0.5 rounded bg-rose-100/80 border border-rose-200 text-[10px] text-rose-800 font-menu"><i class="fa-solid fa-circle-exclamation mr-1"></i>${escapeHtml(item.reason)}</div>`;
+    } else if (item.status === 'proj_exists') {
+      rowBg = 'bg-amber-50/90';
+      badgeHtml = `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-menu font-bold bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap">🟡 มีโครงการแล้ว</span>`;
+      reasonNoteHtml = `<div class="mt-1 px-2 py-0.5 rounded bg-amber-100/80 border border-amber-200 text-[10px] text-amber-900 font-menu"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${escapeHtml(item.reason)}</div>`;
+    }
+
+    let bTypeCls = 'bg-purple-50 text-purple-800 border-purple-200';
+    if (String(budgetType) === 'ไม่ใช้งบประมาณ') bTypeCls = 'bg-slate-100 text-slate-700 border-slate-300';
+    else if (String(budgetType).includes('เงินนอก')) bTypeCls = 'bg-blue-50 text-blue-800 border-blue-200';
+
     const tr = document.createElement('tr');
-    tr.className = trClass + ' hover:bg-emerald-50 transition';
+    tr.className = rowBg + ' hover:bg-emerald-50/50 transition border-b border-slate-200/80 align-top';
     tr.innerHTML = `
-      <td class="px-2 py-1.5 text-center text-slate-500 font-mono">${idx + 1}</td>
-      <td class="px-2 py-1.5 text-slate-700 font-mono">${escapeHtml(String(fiscalYear))}</td>
-      <td class="px-2 py-1.5 text-slate-700 max-w-[120px] truncate" title="${escapeHtml(String(workgroup))}">${escapeHtml(String(workgroup))}</td>
-      <td class="px-2 py-1.5 text-slate-700 max-w-[120px] truncate" title="${escapeHtml(String(planName))}">${escapeHtml(String(planName))}</td>
-      <td class="px-2 py-1.5 text-blue-700 font-mono font-bold">${escapeHtml(String(projectNo))}</td>
-      <td class="px-2 py-1.5 text-slate-800 font-semibold max-w-[180px] truncate" title="${escapeHtml(String(projectName))}">${escapeHtml(String(projectName))}</td>
-      <td class="px-2 py-1.5 text-slate-600 max-w-[140px] truncate" title="${escapeHtml(String(mainActivity))}">${escapeHtml(String(mainActivity))}</td>
-      <td class="px-2 py-1.5 text-slate-600 max-w-[100px] truncate" title="${escapeHtml(String(budgetType))}">${escapeHtml(String(budgetType))}</td>
-      <td class="px-2 py-1.5 text-slate-600 max-w-[120px] truncate" title="${escapeHtml(String(budgetSource))}">${escapeHtml(String(budgetSource))}</td>
-      <td class="px-2 py-1.5 text-right text-emerald-700 font-mono font-semibold">${planBudget.toLocaleString('th-TH', {minimumFractionDigits: 2})}</td>
-      <td class="px-2 py-1.5 text-right text-blue-700 font-mono font-semibold">${allocBudget.toLocaleString('th-TH', {minimumFractionDigits: 2})}</td>
-      <td class="px-2 py-1.5 text-slate-600 max-w-[100px] truncate" title="${escapeHtml(String(respPerson))}">${escapeHtml(String(respPerson))}</td>
+      <td class="px-2.5 py-2 text-center pt-2.5">
+        <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="toggleExcelRowSelect(${idx}, this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer">
+      </td>
+      <td class="px-2.5 py-2 space-y-1">
+        <div>${badgeHtml}</div>
+        <div class="text-[10px] font-mono text-slate-500 flex items-center gap-1 flex-wrap">
+          <span>แถว #${idx + 1}</span>
+          <span>• ปี ${escapeHtml(String(fiscalYear))}</span>
+        </div>
+        ${projectNo ? `<div class="inline-block px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-mono font-bold text-[10px]">ลำดับ ${escapeHtml(String(projectNo))}</div>` : ''}
+      </td>
+      <td class="px-2.5 py-2 space-y-1">
+        <div class="font-menu font-bold text-slate-800 leading-snug">${escapeHtml(String(workgroup))}</div>
+        ${categoryName ? `<div class="text-[10px] text-emerald-700 font-semibold leading-snug">${escapeHtml(String(categoryName))}</div>` : ''}
+        ${planName ? `<div class="text-[10px] text-slate-500 leading-snug">${escapeHtml(String(planName))}</div>` : ''}
+      </td>
+      <td class="px-2.5 py-2 space-y-1 leading-relaxed">
+        <div class="font-heading font-bold text-slate-900 text-xs whitespace-normal break-words">${escapeHtml(String(projectName))}</div>
+        ${mainActivity ? `<div class="text-[11px] text-blue-900 bg-blue-50/70 px-2 py-0.5 rounded border border-blue-100 whitespace-normal break-words"><span class="font-bold">📌 กิจกรรมหลัก:</span> ${escapeHtml(String(mainActivity))}</div>` : ''}
+        ${subActivity ? `<div class="text-[11px] text-slate-700 bg-white/80 px-2 py-0.5 rounded border border-slate-200/80 whitespace-normal break-words"><span class="font-bold text-emerald-700">🔹 กิจกรรมย่อย:</span> ${escapeHtml(String(subActivity))}</div>` : ''}
+        ${reasonNoteHtml}
+      </td>
+      <td class="px-2.5 py-2 space-y-1">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded font-menu font-bold text-[10px] border ${bTypeCls}">${escapeHtml(String(budgetType))}</span>
+        </div>
+        ${budgetSource && budgetSource !== budgetType ? `<div class="inline-block px-2 py-0.5 rounded font-menu font-medium text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-normal">${escapeHtml(String(budgetSource))}</div>` : ''}
+        ${budgetCode ? `<div class="text-[10px] font-mono text-cyan-800">งบ: ${escapeHtml(String(budgetCode))}</div>` : ''}
+        ${actCode ? `<div class="text-[10px] font-mono text-indigo-800">กิจกรรม: ${escapeHtml(String(actCode))}</div>` : ''}
+      </td>
+      <td class="px-2.5 py-2 text-right space-y-0.5 font-dashboard-num">
+        <div class="text-slate-600 text-[10px]">ตามแผน: <span class="font-bold text-emerald-700 text-xs">${planBudget.toLocaleString('th-TH', {minimumFractionDigits: 2})}</span></div>
+        <div class="text-slate-600 text-[10px]">จัดสรร: <span class="font-bold text-blue-700 text-xs">${allocBudget.toLocaleString('th-TH', {minimumFractionDigits: 2})}</span></div>
+      </td>
+      <td class="px-2.5 py-2 space-y-1">
+        <div class="font-medium text-slate-800 whitespace-normal break-words">${escapeHtml(String(respPerson))}</div>
+        ${targetMonths ? `<div class="text-[10px] text-slate-500 whitespace-normal">${escapeHtml(String(targetMonths))}</div>` : ''}
+      </td>
     `;
-    tbody.appendChild(tr);
+    frag.appendChild(tr);
   });
 
+  tbody.appendChild(frag);
   container.classList.remove('hidden');
   if (summary) {
     summary.classList.remove('hidden');
-    document.getElementById('excel-preview-showing').innerText = displayRows.length.toLocaleString();
-    document.getElementById('excel-preview-total').innerText = totalRows.toLocaleString();
+    document.getElementById('excel-preview-showing').innerText = visibleRows.length.toLocaleString();
+    document.getElementById('excel-preview-total').innerText = allRows.length.toLocaleString();
   }
+  updateExcelSelectionStats();
 }
 
 function escapeHtml(str) {
@@ -7880,28 +9141,85 @@ function escapeHtml(str) {
 window.escapeHtml = escapeHtml;
 
 function processExcelImportSubmit() {
-  if (!state.parsedExcelRows || !state.parsedExcelRows.length) {
-    showNotification('warning', 'ไม่พบข้อมูลในไฟล์ Excel ที่จะนำเข้า');
+  const selectedRows = (state.excelImportState && state.excelImportState.rows || [])
+    .filter(r => r.selected)
+    .map(r => r.raw);
+
+  if (!selectedRows.length) {
+    showNotification('warning', 'กรุณาเลือกอย่างน้อย 1 รายการที่ต้องการนำเข้า');
     return;
   }
 
-  showLoading(true);
-  google.script.run
-    .withSuccessHandler((res) => {
-      showLoading(false);
-      if (res.success) {
-        showNotification('success', res.message);
+  const skipDupServer = document.getElementById('excel-skip-dup-server') ? document.getElementById('excel-skip-dup-server').checked : true;
+  const progressBox = document.getElementById('excel-import-progress');
+  const progressText = document.getElementById('excel-progress-text');
+  const progressPct = document.getElementById('excel-progress-pct');
+  const progressBar = document.getElementById('excel-progress-bar');
+
+  state.excelImportState.isImporting = true;
+  updateExcelSelectionStats();
+
+  const BATCH_SIZE = 100;
+  const totalBatches = Math.ceil(selectedRows.length / BATCH_SIZE);
+  let totalInserted = 0;
+  let totalSkipped = 0;
+  let totalFailed = 0;
+  const allErrors = [];
+
+  if (progressBox) progressBox.classList.remove('hidden');
+
+  const updateProgress = (batchIdx) => {
+    const pct = Math.min(100, Math.round((batchIdx / totalBatches) * 100));
+    if (progressText) progressText.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> กำลังนำเข้าชุดที่ ${Math.min(batchIdx + 1, totalBatches)} / ${totalBatches} (สำเร็จแล้ว ${totalInserted.toLocaleString()} รายการ)...`;
+    if (progressPct) progressPct.innerText = pct + '%';
+    if (progressBar) progressBar.style.width = pct + '%';
+  };
+
+  const runBatch = (batchIdx) => {
+    if (batchIdx >= totalBatches) {
+      state.excelImportState.isImporting = false;
+      if (progressBox) progressBox.classList.add('hidden');
+      const finalMsg = `นำเข้าสำเร็จ ${totalInserted.toLocaleString()} รายการ` +
+        (totalSkipped > 0 ? ` | ข้ามซ้ำ ${totalSkipped.toLocaleString()} รายการ` : '') +
+        (totalFailed > 0 ? ` | ล้มเหลว ${totalFailed.toLocaleString()} รายการ` : '');
+      if (totalInserted > 0 || totalSkipped > 0) {
+        showNotification(totalFailed > 0 ? 'warning' : 'success', finalMsg);
         closeImportExcelModal();
-        initAppData(true); // reload action plans and dashboard state
+        initAppData(true);
       } else {
-        showNotification('error', res.message || 'นำเข้าข้อมูลไม่สำเร็จ');
+        showNotification('error', 'นำเข้าข้อมูลไม่สำเร็จ: ' + (allErrors[0] || finalMsg));
+        updateExcelSelectionStats();
       }
-    })
-    .withFailureHandler((err) => {
-      showLoading(false);
-      showNotification('error', 'เกิดข้อผิดพลาดในการนำเข้า: ' + err.message);
-    })
-    .importExcelActionPlans(state.parsedExcelRows);
+      return;
+    }
+
+    updateProgress(batchIdx);
+    const chunk = selectedRows.slice(batchIdx * BATCH_SIZE, (batchIdx + 1) * BATCH_SIZE);
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler((res) => {
+          if (res) {
+            totalInserted += Number(res.insertedCount) || 0;
+            totalSkipped += Number(res.skippedCount) || 0;
+            totalFailed += Number(res.failCount) || 0;
+            if (Array.isArray(res.errors)) allErrors.push(...res.errors);
+          }
+          runBatch(batchIdx + 1);
+        })
+        .withFailureHandler((err) => {
+          totalFailed += chunk.length;
+          allErrors.push('ชุดที่ ' + (batchIdx + 1) + ': ' + err.message);
+          runBatch(batchIdx + 1);
+        })
+        .importExcelActionPlans(chunk, { skipDuplicates: skipDupServer });
+    } else {
+      totalInserted += chunk.length;
+      setTimeout(() => runBatch(batchIdx + 1), 150);
+    }
+  };
+
+  runBatch(0);
 }
 
 /**
@@ -7932,6 +9250,7 @@ function renderSettingsPage(container) {
   const cats = (state.masterLookups && state.masterLookups.categories) || [];
   const srcs = (state.masterLookups && state.masterLookups.sources) || [];
   const expCats = (state.masterLookups && state.masterLookups.expenseCategories) || [];
+  const procs = (state.masterLookups && state.masterLookups.processes) || [];
   const tGroups = (state.masterLookups && state.masterLookups.targetGroups) || [];
   const docs = state.transactionDocs || (state.masterLookups && state.masterLookups.transactionDocs) || [];
 
@@ -7942,6 +9261,7 @@ function renderSettingsPage(container) {
     c_category: cats.length,
     c_source: srcs.length,
     c_expense_category: expCats.length,
+    c_process: procs.length,
     c_target_group: tGroups.length,
     c_loan_type: (state.masterLookups && state.masterLookups.loanTypes ? state.masterLookups.loanTypes.length : 0),
     stg_transaction_docs_category: (state.masterLookups && state.masterLookups.docCategories ? state.masterLookups.docCategories.length : 0),
@@ -7955,6 +9275,7 @@ function renderSettingsPage(container) {
     { key: 'c_category', label: 'หมวดหมู่งบประมาณ', icon: 'fa-layer-group' },
     { key: 'c_source', label: 'แหล่งงบประมาณ', icon: 'fa-coins' },
     { key: 'c_expense_category', label: 'ประเภทค่าใช้จ่าย', icon: 'fa-tags' },
+    { key: 'c_process', label: 'รูปแบบการดำเนินงาน', icon: 'fa-chalkboard-user' },
     { key: 'c_target_group', label: 'กลุ่มเป้าหมาย/พื้นที่', icon: 'fa-bullseye' },
     { key: 'c_loan_type', label: 'ประเภทการยืมเงิน', icon: 'fa-hand-holding-dollar' },
     { key: 'stg_transaction_docs_category', label: 'หมวดหมู่เอกสาร', icon: 'fa-tags' },
@@ -8054,6 +9375,14 @@ function sortListByColumn(list, col, isAsc, preferredCol) {
       valA = a._origIndex !== undefined ? a._origIndex : 0;
       valB = b._origIndex !== undefined ? b._origIndex : 0;
     }
+    if (col === 'category_order' || col === 'order' || col === 'sort_order') {
+      valA = (a.sort_order !== undefined && a.sort_order !== null) ? a.sort_order : ((a.category_order !== undefined && a.category_order !== null) ? a.category_order : a.order);
+      valB = (b.sort_order !== undefined && b.sort_order !== null) ? b.sort_order : ((b.category_order !== undefined && b.category_order !== null) ? b.category_order : b.order);
+    }
+    if (col === 'budget_group') {
+      valA = a.budget_group || '';
+      valB = b.budget_group || '';
+    }
 
     if (valA === undefined || valA === null) valA = '';
     if (valB === undefined || valB === null) valB = '';
@@ -8073,6 +9402,7 @@ function sortListByColumn(list, col, isAsc, preferredCol) {
       : strB.localeCompare(strA, 'th');
   });
 }
+
 
 /**
  * Settings Pagination UI Generator & Action Handlers
@@ -8286,7 +9616,8 @@ function renderSettingsTabContent() {
     c_budget_type: { title: 'ตารางประเภทงบประมาณ', colName: 'budget_type_name', dataKey: 'budgetTypes', icon: 'fa-wallet', placeHolder: 'เช่น 1.1 งบ สป.สธ.' },
     c_category: { title: 'ตารางหมวดหมู่งบประมาณ', colName: 'category_name', dataKey: 'categories', icon: 'fa-layer-group', placeHolder: 'เช่น หมวดนโยบาย...' },
     c_source: { title: 'ตารางแหล่งงบประมาณ', colName: 'source_name', dataKey: 'sources', icon: 'fa-coins', placeHolder: 'เช่น เงินบำรุง สสจ.เลย', hasBudgetType: true },
-    c_expense_category: { title: 'ตารางประเภทค่าใช้จ่าย', colName: 'category_name', dataKey: 'expenseCategories', icon: 'fa-tags', placeHolder: 'เช่น ประชุม/อบรม...', hasOrder: true },
+    c_expense_category: { title: 'ตารางประเภทค่าใช้จ่าย', colName: 'category_name', dataKey: 'expenseCategories', icon: 'fa-tags', placeHolder: 'เช่น ประชุม/อบรม...', hasOrder: true, hasExpenseGroup: true },
+    c_process: { title: 'ตารางรูปแบบการดำเนินโครงการหรือกิจกรรม', colName: 'process_name', dataKey: 'processes', icon: 'fa-chalkboard-user', placeHolder: 'เช่น ประชุม, อบรม...', hasOrder: true },
     c_target_group: { title: 'ตารางกลุ่มเป้าหมาย/พื้นที่', colName: 'target_group', dataKey: 'targetGroups', icon: 'fa-bullseye', placeHolder: 'เช่น รพ.ทุกแห่ง...', hasDetail: true },
     c_loan_type: { title: 'ตารางประเภทการยืมเงิน', colName: 'loan_type_name', dataKey: 'loanTypes', icon: 'fa-hand-holding-dollar', placeHolder: 'เช่น เดินทางไปราชการ...', hasOrder: true }
   };
@@ -8362,6 +9693,11 @@ function renderSettingsTabContent() {
                 <div class="flex items-center justify-center gap-0.5"><span>ลำดับเรียง</span>${getSettingsSortIcon('category_order')}</div>
               </th>
             ` : ''}
+            ${cfg.hasExpenseGroup ? `
+              <th onclick="handleSettingsTableSort('budget_group')" class="py-2.5 px-3 w-36 cursor-pointer hover:bg-slate-200/80 transition group">
+                <div class="flex items-center justify-between"><span>ประเภทงบรายจ่าย</span>${getSettingsSortIcon('budget_group')}</div>
+              </th>
+            ` : ''}
             ${cfg.hasBudgetType ? `
               <th onclick="handleSettingsTableSort('budget_type')" class="py-2.5 px-3 w-32 cursor-pointer hover:bg-slate-200/80 transition group">
                 <div class="flex items-center justify-between"><span>ประเภทงบประมาณ</span>${getSettingsSortIcon('budget_type')}</div>
@@ -8380,15 +9716,29 @@ function renderSettingsTabContent() {
         </thead>
         <tbody class="divide-y divide-slate-100 font-body">
           ${!pageList.length ? `
-            <tr><td colspan="${cfg.hasOrder || cfg.hasDetail || cfg.hasBudgetType ? 4 : 3}" class="py-8 text-center text-slate-400 font-body">ไม่พบข้อมูลในตารางนี้</td></tr>
+            <tr><td colspan="${cfg.hasOrder || cfg.hasDetail || cfg.hasBudgetType || cfg.hasExpenseGroup ? 5 : 3}" class="py-8 text-center text-slate-400 font-body">ไม่พบข้อมูลในตารางนี้</td></tr>
           ` : pageList.map((item, idx) => `
             <tr class="hover:bg-slate-50 transition">
               <td class="py-2.5 px-3 text-center font-mono text-slate-400 text-[11px]">${item._origIndex || (startIdx + idx + 1)}</td>
-              ${cfg.hasOrder ? `<td class="py-2.5 px-3 text-center font-mono font-bold text-slate-700"><span class="w-6 h-6 rounded-full bg-slate-100 inline-flex items-center justify-center">${item.category_order || 1}</span></td>` : ''}
+              ${cfg.hasOrder ? `<td class="py-2.5 px-3 text-center font-mono font-bold text-slate-700"><span class="w-6 h-6 rounded-full bg-slate-100 inline-flex items-center justify-center">${(item.sort_order !== undefined && item.sort_order !== null) ? item.sort_order : ((item.category_order !== undefined && item.category_order !== null) ? item.category_order : (item.order || 1))}</span></td>` : ''}
+              ${cfg.hasExpenseGroup ? `
+                <td class="py-2.5 px-3">
+                  ${(() => {
+                    const bg = item.budget_group || 'งบดำเนินงาน';
+                    let badgeStyle = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                    if (bg === 'งบลงทุน') badgeStyle = 'bg-purple-100 text-purple-800 border-purple-200';
+                    else if (bg === 'งบบุคลากร') badgeStyle = 'bg-blue-100 text-blue-800 border-blue-200';
+                    else if (bg === 'งบเงินอุดหนุน') badgeStyle = 'bg-amber-100 text-amber-800 border-amber-200';
+                    else if (bg === 'งบรายจ่ายอื่น') badgeStyle = 'bg-slate-100 text-slate-800 border-slate-200';
+                    else if (bg === 'รายจ่ายงบกลาง') badgeStyle = 'bg-rose-100 text-rose-800 border-rose-200';
+                    return `<span class="px-2 py-0.5 rounded text-[11px] font-menu font-bold border ${badgeStyle}">${escapeHtml(bg)}</span>`;
+                  })()}
+                </td>
+              ` : ''}
               ${cfg.hasBudgetType ? `
                 <td class="py-2.5 px-3">
-                  <span class="px-2 py-0.5 rounded text-[11px] font-menu font-bold ${(item.budget_type === 'สป.สธ.' || item.budget_type === 'งบ สป.สธ.') ? 'bg-purple-100 text-purple-800' : 'bg-emerald-100 text-emerald-800'}">
-                    ${escapeHtml(item.budget_type || 'เงินนอก สป.')}
+                  <span class="px-2 py-0.5 rounded text-[11px] font-menu font-bold ${(item.budget_type === 'สป.สธ.' || item.budget_type === 'งบ สป.สธ.') ? 'bg-purple-100 text-purple-800' : (item.budget_type === 'ไม่ใช้งบประมาณ' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-100 text-emerald-800')}">
+                    ${escapeHtml(item.budget_type || '-')}
                   </span>
                 </td>
               ` : ''}
@@ -8988,7 +10338,15 @@ function openDocCategoryModal(catObj) {
   document.getElementById('doc-cat-main').value = isEdit ? catObj.main_category : 'จัดสรร';
   document.getElementById('doc-cat-sub').value = isEdit ? catObj.sub_category : '';
   document.getElementById('doc-cat-code').value = isEdit ? (catObj.category_code || '') : '';
-  document.getElementById('doc-cat-sub-order').value = isEdit ? (catObj.sub_order || 1) : 1;
+  if (isEdit) {
+    document.getElementById('doc-cat-sub-order').value = catObj.sub_order || 1;
+  } else {
+    const docCats = (state.masterLookups && state.masterLookups.docCategories) || [];
+    const mainCat = document.getElementById('doc-cat-main').value || 'จัดสรร';
+    const subCats = docCats.filter(c => c.main_category === mainCat);
+    const maxSubOrder = subCats.reduce((max, c) => Math.max(max, Number(c.sub_order || 0)), 0);
+    document.getElementById('doc-cat-sub-order').value = maxSubOrder + 1;
+  }
   document.getElementById('doc-cat-desc').value = isEdit ? (catObj.description || '') : '';
   document.getElementById('doc-cat-active').checked = isEdit ? (catObj.is_active !== false) : true;
 
@@ -9112,7 +10470,9 @@ function updateUserUI() {
   const userName = document.getElementById('header-user-name');
   const adminMenuSection = document.getElementById('admin-menu-section');
 
-  const isAdminOrEditor = state.currentUser && (state.currentUser.role === 'admin' || state.currentUser.role === 'editor');
+  const isAdmin = state.currentUser && state.currentUser.role === 'admin';
+  const isEditor = state.currentUser && state.currentUser.role === 'editor';
+  const isAdminOrEditor = isAdmin || isEditor;
 
   if (state.currentUser) {
     if (btnLogin) btnLogin.classList.add('hidden');
@@ -9123,7 +10483,7 @@ function updateUserUI() {
     if (userProfile) userProfile.classList.add('hidden');
   }
 
-  // Toggle Admin & Transaction Menu Section Visibility
+  // Toggle Transaction Menu Section Visibility (Admin & Editor)
   const txnMenuSection = document.getElementById('txn-menu-section');
   if (txnMenuSection) {
     if (isAdminOrEditor) {
@@ -9133,9 +10493,21 @@ function updateUserUI() {
     }
   }
 
+  // Toggle Admin Menu Section & Control Individual Menus
   if (adminMenuSection) {
     if (isAdminOrEditor) {
       adminMenuSection.classList.remove('hidden');
+
+      // Admin-only sub-menus (Hide from Editor role)
+      const navAdmin = document.getElementById('nav-admin');
+      const navSettings = document.getElementById('nav-settings');
+      const navDatabase = document.getElementById('nav-database');
+      const navPlanManage = document.getElementById('nav-plan-manage');
+
+      if (navAdmin) navAdmin.classList.toggle('hidden', !isAdmin);
+      if (navSettings) navSettings.classList.toggle('hidden', !isAdmin);
+      if (navDatabase) navDatabase.classList.toggle('hidden', !isAdmin);
+      if (navPlanManage) navPlanManage.classList.remove('hidden');
     } else {
       adminMenuSection.classList.add('hidden');
     }
@@ -9348,6 +10720,31 @@ function formatDateThai(d) {
   }
 }
 
+function formatTimeThai(d) {
+  if (!d) return '';
+  try {
+    const dateObj = new Date(d);
+    if (isNaN(dateObj.getTime())) return '';
+    const hh = String(dateObj.getHours()).padStart(2, '0');
+    const mm = String(dateObj.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm} น.`;
+  } catch (e) {
+    return '';
+  }
+}
+
+function getRecordDateKey(createdAt, fallbackDate) {
+  const src = createdAt || fallbackDate;
+  if (!src) return '';
+  if (typeof src === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(src.trim())) return src.trim();
+  const dateObj = new Date(src);
+  if (isNaN(dateObj.getTime())) return '';
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const day = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function formatDateForDBClient(d) {
   const dateObj = d ? new Date(d) : new Date();
   if (isNaN(dateObj.getTime())) return new Date().toISOString().slice(0, 10);
@@ -9462,6 +10859,7 @@ function openMasterModal(tableName, itemIndex) {
     c_category: { colName: 'category_name', dataKey: 'categories', label: 'หมวดหมู่ยุทธศาสตร์' },
     c_source: { colName: 'source_name', dataKey: 'sources', label: 'แหล่งงบประมาณ' },
     c_expense_category: { colName: 'category_name', dataKey: 'expenseCategories', label: 'หมวดประเภทค่าใช้จ่าย' },
+    c_process: { colName: 'process_name', dataKey: 'processes', label: 'รูปแบบการดำเนินโครงการหรือกิจกรรม' },
     c_target_group: { colName: 'target_group', dataKey: 'targetGroups', label: 'กลุ่มเป้าหมาย / พื้นที่' },
     c_loan_type: { colName: 'loan_type_name', dataKey: 'loanTypes', label: 'ประเภทการยืมเงิน' }
   };
@@ -9490,9 +10888,32 @@ function openMasterModal(tableName, itemIndex) {
   const budgetTypeSelect = document.getElementById('master-item-budget-type');
   if (tableName === 'c_source') {
     if (divBudgetType) divBudgetType.classList.remove('hidden');
-    if (budgetTypeSelect) budgetTypeSelect.value = isEdit ? (item.budget_type || 'สป.สธ.') : 'สป.สธ.';
+    if (budgetTypeSelect) {
+      const bTypes = (state.masterLookups && state.masterLookups.budgetTypes) || [];
+      budgetTypeSelect.innerHTML = bTypes.map(b => {
+        const bName = b.budget_type_name || b.name || '';
+        return `<option value="${escapeHtml(bName)}" data-id="${b.id || ''}">${escapeHtml(bName)}</option>`;
+      }).join('');
+      const targetVal = isEdit ? (item.budget_type || '') : '';
+      if (targetVal) {
+        budgetTypeSelect.value = targetVal;
+      } else if (bTypes.length > 0) {
+        budgetTypeSelect.value = bTypes[0].budget_type_name || bTypes[0].name || '';
+      }
+    }
   } else {
     if (divBudgetType) divBudgetType.classList.add('hidden');
+  }
+
+  const divExpenseGroup = document.getElementById('div-master-item-expense-group');
+  const expenseGroupSelect = document.getElementById('master-item-expense-group');
+  if (tableName === 'c_expense_category') {
+    if (divExpenseGroup) divExpenseGroup.classList.remove('hidden');
+    if (expenseGroupSelect) {
+      expenseGroupSelect.value = isEdit ? (item.budget_group || 'งบดำเนินงาน') : 'งบดำเนินงาน';
+    }
+  } else {
+    if (divExpenseGroup) divExpenseGroup.classList.add('hidden');
   }
 
   const divDetail = document.getElementById('div-master-item-detail');
@@ -9507,11 +10928,35 @@ function openMasterModal(tableName, itemIndex) {
 
   const divOrder = document.getElementById('div-master-item-order');
   const orderInput = document.getElementById('master-item-order');
-  if (tableName === 'c_expense_category' || tableName === 'c_loan_type') {
+  if (tableName === 'c_expense_category' || tableName === 'c_loan_type' || tableName === 'c_process') {
     if (divOrder) divOrder.classList.remove('hidden');
-    if (orderInput) orderInput.value = isEdit ? (item.sort_order || item.category_order || 1) : 1;
+    const orderCol = (tableName === 'c_expense_category') ? 'category_order' : 'sort_order';
+    if (orderInput) {
+      if (isEdit) {
+        const curOrd = item[orderCol] || item.sort_order || item.category_order || 1;
+        orderInput.value = curOrd;
+        orderInput.dataset.originalOrder = curOrd;
+        orderInput.dataset.originalId = item.id || '';
+      } else {
+        const fullList = (state.masterLookups && state.masterLookups[cfg.dataKey]) || [];
+        let maxOrder = 0;
+        fullList.forEach(i => {
+          const ord = Number(i[orderCol] || i.sort_order || i.category_order || 0);
+          if (!isNaN(ord) && ord > maxOrder) maxOrder = ord;
+        });
+        const nextOrder = maxOrder + 1;
+        orderInput.value = nextOrder;
+        orderInput.dataset.originalOrder = '';
+        orderInput.dataset.originalId = '';
+        orderInput.dataset.maxOrder = maxOrder;
+      }
+    }
   } else {
     if (divOrder) divOrder.classList.add('hidden');
+    if (orderInput) {
+      orderInput.dataset.originalOrder = '';
+      orderInput.dataset.originalId = '';
+    }
   }
 
   modal.classList.remove('hidden');
@@ -9533,7 +10978,8 @@ function handleMasterItemSubmit(e) {
   const id = document.getElementById('master-item-id').value;
   const val = document.getElementById('master-item-value').value.trim();
   const detailVal = document.getElementById('master-item-detail') ? document.getElementById('master-item-detail').value.trim() : '';
-  const order = Number(document.getElementById('master-item-order').value) || 1;
+  const orderInput = document.getElementById('master-item-order');
+  const order = Number(orderInput ? orderInput.value : 1) || 1;
   const bTypeVal = document.getElementById('master-item-budget-type') ? document.getElementById('master-item-budget-type').value : '';
 
   if (!val) {
@@ -9541,14 +10987,82 @@ function handleMasterItemSubmit(e) {
     return;
   }
 
+  const tabConfigs = {
+    c_plan: { colName: 'plan_name', dataKey: 'plans' },
+    c_department: { colName: 'department_name', dataKey: 'departments' },
+    c_budget_type: { colName: 'budget_type_name', dataKey: 'budgetTypes' },
+    c_category: { colName: 'category_name', dataKey: 'categories' },
+    c_source: { colName: 'source_name', dataKey: 'sources' },
+    c_expense_category: { colName: 'category_name', dataKey: 'expenseCategories' },
+    c_process: { colName: 'process_name', dataKey: 'processes' },
+    c_target_group: { colName: 'target_group', dataKey: 'targetGroups' },
+    c_loan_type: { colName: 'loan_type_name', dataKey: 'loanTypes' }
+  };
+  const cfg = tabConfigs[tableName] || {};
+  let swapPayload = null;
+
+  // Duplicate Order Check & Swap Confirmation for ordered tables
+  if (tableName === 'c_expense_category' || tableName === 'c_loan_type' || tableName === 'c_process') {
+    const orderCol = (tableName === 'c_expense_category') ? 'category_order' : 'sort_order';
+    const list = (state.masterLookups && state.masterLookups[cfg.dataKey]) || [];
+    const origOrder = (orderInput && orderInput.dataset.originalOrder) ? Number(orderInput.dataset.originalOrder) : null;
+    const currentId = id || (orderInput ? orderInput.dataset.originalId : '');
+
+    // Check if duplicate exists (different ID but same order)
+    const duplicateItem = list.find(it => {
+      if (currentId && String(it.id) === String(currentId)) return false;
+      const itOrd = Number(it[orderCol] || it.sort_order || it.category_order || 0);
+      return itOrd === order;
+    });
+
+    if (duplicateItem) {
+      const dupName = duplicateItem[colName] || duplicateItem.name || 'รายการที่มีอยู่';
+      let maxOrder = 0;
+      list.forEach(i => {
+        const ord = Number(i[orderCol] || i.sort_order || i.category_order || 0);
+        if (!isNaN(ord) && ord > maxOrder) maxOrder = ord;
+      });
+      const targetSwapOrder = origOrder !== null ? origOrder : (maxOrder + 1);
+
+      const confirmMsg = `⚠️ ลำดับการจัดเรียงที่ ${order} ซ้ำกับรายการ "${dupName}"\n\n` +
+        `คุณต้องการ "สลับเลขลำดับ" ระหว่าง 2 รายการนี้ หรือไม่?\n\n` +
+        `• กด [ตกลง / OK] : เพื่อสลับลำดับกันทันที\n` +
+        `   - รายการนี้จะได้ลำดับ: ${order}\n` +
+        `   - รายการ "${dupName}" จะได้ลำดับ: ${targetSwapOrder}\n\n` +
+        `• กด [ยกเลิก / Cancel] : เพื่อกลับไประบุลำดับใหม่ด้วยตนเอง`;
+
+      if (!confirm(confirmMsg)) {
+        showNotification('warning', 'กรุณาระบุเลขลำดับการจัดเรียงใหม่');
+        if (orderInput) {
+          orderInput.focus();
+          orderInput.select();
+        }
+        return;
+      }
+
+      swapPayload = { id: duplicateItem.id };
+      swapPayload[orderCol] = targetSwapOrder;
+    }
+  }
+
   const payload = { id: id || undefined };
   payload[colName] = val;
   if (tableName === 'c_source') {
-    payload.budget_type = bTypeVal || 'สป.สธ.';
-    payload.c_budget_type_id = (payload.budget_type === 'สป.สธ.') ? 1 : 2;
+    payload.budget_type = bTypeVal || '';
+    const bTypes = (state.masterLookups && state.masterLookups.budgetTypes) || [];
+    const matchedBt = bTypes.find(b => (b.budget_type_name || b.name || '').trim() === (bTypeVal || '').trim());
+    payload.c_budget_type_id = matchedBt ? matchedBt.id : null;
   }
   if (tableName === 'c_expense_category') {
     payload.category_order = order;
+    const expGroupEl = document.getElementById('master-item-expense-group');
+    if (expGroupEl) {
+      payload.budget_group = expGroupEl.value;
+      payload.expenditure_type = (expGroupEl.value === 'รายจ่ายงบกลาง') ? 'รายจ่ายงบกลาง' : 'รายจ่ายส่วนราชการและรัฐวิสาหกิจ';
+    }
+  }
+  if (tableName === 'c_process') {
+    payload.sort_order = order;
   }
   if (tableName === 'c_loan_type') {
     payload.sort_order = order;
@@ -9563,6 +11077,9 @@ function handleMasterItemSubmit(e) {
       showLoading(false);
       if (res && res.success) {
         showNotification('success', res.message);
+        if (res.lookups) {
+          state.masterLookups = res.lookups;
+        }
         closeMasterModal();
         initAppData(true);
       } else {
@@ -9573,7 +11090,7 @@ function handleMasterItemSubmit(e) {
       showLoading(false);
       showNotification('error', 'เกิดข้อผิดพลาด: ' + err.message);
     })
-    .saveLookupItem(tableName, payload);
+    .saveLookupItem(tableName, payload, swapPayload);
 }
 
 function deleteMasterLookupItem(tableName, id) {
@@ -9589,6 +11106,9 @@ function deleteMasterLookupItem(tableName, id) {
       showLoading(false);
       if (res && res.success) {
         showNotification('success', res.message);
+        if (res.lookups) {
+          state.masterLookups = res.lookups;
+        }
         initAppData(true);
       } else {
         showNotification('error', (res && res.message) || 'ลบข้อมูลไม่สำเร็จ');
@@ -9850,7 +11370,7 @@ function applyDisbursementFilters() {
     const itemBs = p.budget_source;
     if (bs && (itemBs || '').trim() !== bs) return false;
 
-    if (dt && item.disbursement_date !== dt) return false;
+    if (dt && getRecordDateKey(item.created_at, item.disbursement_date) !== dt) return false;
 
     if (kw) {
       const pName = (p.project_name || '').toLowerCase();
@@ -9864,10 +11384,10 @@ function applyDisbursementFilters() {
     return true;
   });
 
-  // Sort Descending by Date (มากไปน้อย - วันที่เบิกจ่ายล่าสุดอยู่บนสุด)
+  // Sort Descending by Record Date (วันที่บันทึกข้อมูลล่าสุดอยู่บนสุด)
   filteredDisbursementsList.sort((a, b) => {
-    const dA = new Date(a.disbursement_date || a.created_at || 0).getTime();
-    const dB = new Date(b.disbursement_date || b.created_at || 0).getTime();
+    const dA = new Date(a.created_at || a.disbursement_date || 0).getTime();
+    const dB = new Date(b.created_at || b.disbursement_date || 0).getTime();
     return dB - dA;
   });
 
@@ -9994,21 +11514,38 @@ function renderDisbursementTable() {
       ? `<span class="px-2 py-0.5 rounded text-[10px] font-menu font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">${escapeHtml(proj.budget_source)}</span>`
       : '';
 
-    const topBadges = (projNoTag || budgetTypeTag || budgetSourceTag)
-      ? `<div class="flex flex-wrap items-center gap-1.5 mb-1">${projNoTag}${budgetTypeTag}${budgetSourceTag}</div>`
+    const reqWgTag = item.requesting_workgroup
+      ? `<span class="px-2 py-0.5 rounded text-[10px] font-menu font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-2xs"><i class="fa-solid fa-building-user mr-0.5"></i>ผู้เบิก: ${escapeHtml(item.requesting_workgroup)}</span>`
+      : (isSharedTravelPoolActivity(proj)
+          ? `<span class="px-2 py-0.5 rounded text-[10px] font-menu font-bold bg-amber-50 text-amber-700 border border-amber-300 shadow-2xs"><i class="fa-solid fa-circle-exclamation mr-0.5"></i>ยังไม่ระบุกลุ่มงานผู้เบิก</span>`
+          : '');
+
+    const topBadges = (projNoTag || budgetTypeTag || budgetSourceTag || reqWgTag)
+      ? `<div class="flex flex-wrap items-center gap-1.5 mb-1">${projNoTag}${budgetTypeTag}${budgetSourceTag}${reqWgTag}</div>`
       : '';
+
+    const disbRecDate = formatDateThai(item.created_at || item.disbursement_date);
+    const disbRecTime = item.created_at ? formatTimeThai(item.created_at) : '';
+    const disbDocDateSub = item.disbursement_date ? `<div class="text-[10px] text-slate-400 font-normal mt-0.5">ลงวันที่: ${formatDateThai(item.disbursement_date)}</div>` : '';
 
     return `
       <tr class="hover:bg-slate-50 transition">
         <td class="py-2.5 px-3 text-center font-mono text-slate-500">${startIdx + idx + 1}</td>
-        <td class="py-2.5 px-3 font-body font-semibold text-slate-700">${formatDateThai(item.disbursement_date)}</td>
+        <td class="py-2.5 px-3 font-body font-semibold text-slate-700 whitespace-nowrap">
+          <div>${disbRecDate}</div>
+          ${disbRecTime ? `<div class="text-[10px] text-slate-400 font-normal">${disbRecTime}</div>` : ''}
+          ${disbDocDateSub}
+        </td>
         <td class="py-2.5 px-3 space-y-0.5">
           ${topBadges}
           <div class="font-bold text-slate-800 leading-snug">${escapeHtml(proj.project_name || '-')}</div>
           <div class="text-[11px] text-slate-500">กลุ่มงาน: ${escapeHtml(proj.workgroup || '-')} (ปี ${proj.fiscal_year || '-'})</div>
           ${actDetail}
         </td>
-        <td class="py-2.5 px-3 text-slate-700">${escapeHtml(item.expense_details || '-')}</td>
+        <td class="py-2.5 px-3 text-slate-700">
+          <div>${escapeHtml(item.expense_details || '-')}</div>
+          ${item.expense_type ? `<div class="flex flex-wrap gap-1 mt-1">${item.expense_type.split(',').map(t => t.trim()).filter(Boolean).map(t => `<span class="px-1.5 py-0.5 rounded text-[10px] font-menu bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-2xs"><i class="fa-solid fa-tag text-[8px] mr-1 text-indigo-500"></i>${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+        </td>
         <td class="py-2.5 px-3 text-right font-dashboard-num text-xs font-bold text-blue-700">${formatNum(item.disbursed_amount)}</td>
         <td class="py-2.5 px-3 text-slate-500 truncate max-w-[140px]" title="${escapeHtml(item.remark || '')}">${escapeHtml(item.remark || '-')}</td>
         <td class="py-2.5 px-3 text-center">
@@ -10104,6 +11641,7 @@ function onDisbursementProjectSelected(groupKey) {
 
   if (infoBox) infoBox.classList.add('hidden');
   if (subActContainer) subActContainer.classList.add('hidden');
+  toggleRequestingWorkgroupField('disb', null, '');
   if (subActSelect) {
     subActSelect.value = '';
     subActSelect.disabled = true;
@@ -10191,11 +11729,20 @@ function onDisbursementActivitySelected(actId) {
   const infoBox = document.getElementById('add-disb-budget-info');
   if (!actId) {
     if (infoBox) infoBox.classList.add('hidden');
+    toggleRequestingWorkgroupField('disb', null, '');
     return;
   }
 
   if (infoBox) infoBox.classList.remove('hidden');
+  const selectedAct = rawDisbursementProjects ? rawDisbursementProjects.find(p => String(p.id) === String(actId)) : null;
+  toggleRequestingWorkgroupField('disb', selectedAct);
   updateDisbursementSummaryPreview();
+
+  // Auto-inherit planned expense categories when recording a new disbursement
+  const disbId = document.getElementById('add-disb-id')?.value;
+  if (!disbId && selectedAct && selectedAct.expense_category) {
+    setMultiSelectValues('disb-expense-type', selectedAct.expense_category);
+  }
 }
 
 function updateDisbursementSummaryPreview() {
@@ -10344,7 +11891,14 @@ function submitAddDisbursementForm(e) {
   const endDate = document.getElementById('add-disb-end-date') ? document.getElementById('add-disb-end-date').value : '';
   const district = document.getElementById('add-disb-district') ? document.getElementById('add-disb-district').value : '';
   const serviceUnit = document.getElementById('add-disb-service-unit') ? document.getElementById('add-disb-service-unit').value.trim() : '';
+  const requestingWorkgroup = document.getElementById('add-disb-requesting-workgroup') ? document.getElementById('add-disb-requesting-workgroup').value.trim() : '';
   const editReason = document.getElementById('add-disb-edit-reason') ? document.getElementById('add-disb-edit-reason').value.trim() : '';
+
+  if (selectedItem && isSharedTravelPoolActivity(selectedItem) && !requestingWorkgroup) {
+    showNotification('error', 'กรุณาเลือกกลุ่มงานที่ขอเบิกจ่ายสำหรับกิจกรรม 4. การไปราชการของบุคลากรในสังกัด');
+    document.getElementById('add-disb-requesting-workgroup')?.focus();
+    return;
+  }
 
   if (id && (!editReason || editReason === '')) {
     showNotification('error', 'กรุณาระบุเหตุผลในการแก้ไขการเบิกจ่ายงบประมาณ');
@@ -10363,6 +11917,7 @@ function submitAddDisbursementForm(e) {
     end_date: endDate || null,
     district: district || null,
     service_unit: serviceUnit || null,
+    requesting_workgroup: requestingWorkgroup || null,
     edit_reason: editReason || null,
     remark: remark || null
   };
@@ -10460,10 +12015,13 @@ function openAddDisbursementModal(targetId) {
     if (infoBox) infoBox.classList.add('hidden');
     if (subActContainer) subActContainer.classList.add('hidden');
     if (editReasonBox) editReasonBox.classList.add('hidden');
+    toggleRequestingWorkgroupField('disb', null, '');
 
     if (document.getElementById('add-disb-doc-no')) document.getElementById('add-disb-doc-no').value = '';
     if (document.getElementById('add-disb-amount')) document.getElementById('add-disb-amount').value = '';
-    if (document.getElementById('add-disb-expense-type')) document.getElementById('add-disb-expense-type').value = '';
+    const disbExpCats = (state.masterLookups && state.masterLookups.expenseCategories) || [];
+    populateMultiSelectOptions('disb-expense-type', disbExpCats);
+    clearMultiSelectSelection('disb-expense-type');
     if (document.getElementById('add-disb-expense-details')) document.getElementById('add-disb-expense-details').value = '';
     if (document.getElementById('add-disb-district')) document.getElementById('add-disb-district').value = '';
     if (document.getElementById('add-disb-edit-reason')) document.getElementById('add-disb-edit-reason').value = '';
@@ -10573,7 +12131,9 @@ function editDisbursementItem(id) {
   initThaiDatePicker('add-disb-end-date', item.end_date || '');
 
   document.getElementById('add-disb-amount').value = item.disbursed_amount || '';
-  document.getElementById('add-disb-expense-type').value = item.expense_type || '';
+  const disbExpCats = (state.masterLookups && state.masterLookups.expenseCategories) || [];
+  populateMultiSelectOptions('disb-expense-type', disbExpCats);
+  setMultiSelectValues('disb-expense-type', item.expense_type || '');
   if (document.getElementById('add-disb-expense-details')) document.getElementById('add-disb-expense-details').value = item.expense_details || '';
   if (document.getElementById('add-disb-district')) document.getElementById('add-disb-district').value = item.district || '';
   
@@ -10614,6 +12174,7 @@ function editDisbursementItem(id) {
             }
           }
         }
+        toggleRequestingWorkgroupField('disb', targetPlan, item.requesting_workgroup || '');
       }
       updateDisbursementSummaryPreview();
     })
@@ -10659,7 +12220,7 @@ function exportDisbursementsToExcel() {
     const p = item.m_actionplan || {};
     const row = [
       idx + 1,
-      `"${formatDateThai(item.disbursement_date)}"`,
+      `"${formatDateThai(item.created_at || item.disbursement_date)}"`,
       `"${p.project_no || '-'}"`,
       `"${(p.project_name || '').replace(/"/g, '""')}"`,
       `"${(p.main_activity || '').replace(/"/g, '""')}"`,
@@ -10736,7 +12297,7 @@ if (!state.districtReportState) {
     currentPage: 1,
     pageSize: 5,
     filters: {
-      fiscalYear: 2569,
+      fiscalYear: (typeof getCurrentFiscalYear === 'function' ? getCurrentFiscalYear() : 2570),
       workgroup: '',
       budgetType: '',
       budgetSource: '',
@@ -10780,12 +12341,20 @@ function toggleDistrictReportFilterCollapse() {
 }
 
 function applyDistrictReportFilters() {
-  state.districtReportState.filters.fiscalYear = document.getElementById('dr-filter-fy')?.value || '2569';
+  const newFY = document.getElementById('dr-filter-fy')?.value || String(typeof getCurrentFiscalYear === 'function' ? getCurrentFiscalYear() : 2570);
+  const oldFY = String(state.districtReportState.filters.fiscalYear);
+
+  state.districtReportState.filters.fiscalYear = newFY;
   state.districtReportState.filters.workgroup = document.getElementById('dr-filter-wg')?.value || '';
   state.districtReportState.filters.budgetType = document.getElementById('dr-filter-btype')?.value || '';
   state.districtReportState.filters.budgetSource = document.getElementById('dr-filter-bsource')?.value || '';
   state.districtReportState.filters.keyword = (document.getElementById('dr-filter-keyword')?.value || '').toLowerCase().trim();
   state.districtReportState.currentPage = 1;
+
+  if (String(newFY) !== oldFY) {
+    renderDistrictReportPage(document.getElementById('page-container'));
+    return;
+  }
 
   const container = document.getElementById('page-container');
   if (container) renderDistrictReportWithData(container);
@@ -10793,7 +12362,7 @@ function applyDistrictReportFilters() {
 
 function resetDistrictReportFilters() {
   state.districtReportState.filters = {
-    fiscalYear: 2569,
+    fiscalYear: (typeof getCurrentFiscalYear === 'function' ? getCurrentFiscalYear() : 2570),
     workgroup: '',
     budgetType: '',
     budgetSource: '',
@@ -10859,6 +12428,8 @@ function renderDistrictReportWithData(container) {
 
     return true;
   });
+
+  window._currentDistrictReportFilteredList = filteredList;
 
   // Calculate KPI Summary and District Summaries from all filtered data
   const totalProjects = filteredList.length;
@@ -10979,7 +12550,7 @@ function renderDistrictReportWithData(container) {
   const activeBadgesStr = badgeParts.join(' | ');
 
   // Function to build single project card HTML (with Tier 1 Project-Level Tracking & Zero Alert)
-  function buildProjectReportCardHtml(item, globalIndex) {
+  function buildProjectReportCardHtml(item, globalIndex, isPrint = false) {
     const p = item.project || {};
     const dists = (item.districts || []).filter(d => (Number(d.allocated_amount) || 0) > 0);
 
@@ -11069,8 +12640,20 @@ function renderDistrictReportWithData(container) {
                 </span>
               `}
             </div>
-            <div class="text-[11px] font-mono text-slate-500">
-              งบโครงการรวม: <span class="font-bold text-slate-800">${formatNum(p.approved_budget || p.approved_plan_budget || 0)} ฿</span>
+            <div class="flex items-center gap-2">
+              <div class="text-[11px] font-mono text-slate-500 hidden sm:inline-block">
+                งบจัดสรรรวม: <span class="font-bold text-slate-800">${formatNum(projAllocSum || p.approved_budget || p.approved_plan_budget || 0)} ฿</span>
+              </div>
+              ${!isPrint ? `
+                <button type="button" onclick="printSingleProjectDistrictAllocation('${p.id || globalIndex}')" class="px-2.5 py-1 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 rounded-lg text-xs font-menu font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs border border-slate-300">
+                  <i class="fa-solid fa-file-pdf text-rose-500 text-xs"></i>
+                  <span>พิมพ์ PDF</span>
+                </button>
+                <button type="button" onclick="toggleProjectDistrictTable('${globalIndex}')" id="btn-toggle-proj-${globalIndex}" class="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-menu font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs border border-slate-300">
+                  <i id="icon-toggle-proj-${globalIndex}" class="fa-solid fa-chevron-down text-[10px] text-teal-600 transition-transform duration-200"></i>
+                  <span id="text-toggle-proj-${globalIndex}">ย่อ/ขยาย (${dists.length} อำเภอ)</span>
+                </button>
+              ` : ''}
             </div>
           </div>
 
@@ -11086,7 +12669,7 @@ function renderDistrictReportWithData(container) {
         </div>
 
         <!-- District Allocations Table -->
-        <div class="overflow-x-auto">
+        <div id="${isPrint ? 'print-proj-dist-table-' + globalIndex : 'proj-dist-table-' + globalIndex}" class="${isPrint ? '' : 'proj-dist-table-container hidden'} overflow-x-auto transition-all duration-200 print:!block">
           <table class="w-full text-left font-table text-xs border-collapse">
             <thead>
               <tr class="bg-slate-800 text-white text-[11px] print:bg-slate-200 print:text-black">
@@ -11120,10 +12703,10 @@ function renderDistrictReportWithData(container) {
   }
 
   // Screen View Cards (Paginated)
-  const screenCardsHtml = displayedList.map((item, idx) => buildProjectReportCardHtml(item, startIdx + idx)).join('');
+  const screenCardsHtml = displayedList.map((item, idx) => buildProjectReportCardHtml(item, startIdx + idx, false)).join('');
 
   // Print View Cards (All filtered projects included for print)
-  const allPrintCardsHtml = filteredList.map((item, idx) => buildProjectReportCardHtml(item, idx)).join('');
+  const allPrintCardsHtml = filteredList.map((item, idx) => buildProjectReportCardHtml(item, idx, true)).join('');
 
   // Thai Date & Time formatted string for Print Footer
   const now = new Date();
@@ -11429,11 +13012,19 @@ function renderDistrictReportWithData(container) {
       </div>
 
       <!-- Section Title for Project Cards -->
-      <div class="flex items-center justify-between pt-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
         <h3 class="font-heading font-bold text-slate-800 text-sm flex items-center gap-2">
           <i class="fa-solid fa-list-check text-emerald-600"></i> รายการโครงการและกิจกรรมย่อยที่จัดสรรลงพื้นที่
         </h3>
-        <span class="text-xs text-slate-500 font-body">แสดงตามเงื่อนไขตัวกรอง</span>
+        <div class="flex items-center gap-2 print:hidden">
+          <button type="button" onclick="toggleAllProjectDistrictTables(true)" class="px-2.5 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-menu font-medium transition flex items-center gap-1 shadow-2xs cursor-pointer">
+            <i class="fa-solid fa-angles-down text-emerald-600 text-[10px]"></i> ขยายทั้งหมด
+          </button>
+          <button type="button" onclick="toggleAllProjectDistrictTables(false)" class="px-2.5 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-menu font-medium transition flex items-center gap-1 shadow-2xs cursor-pointer">
+            <i class="fa-solid fa-angles-up text-amber-600 text-[10px]"></i> ย่อทั้งหมด
+          </button>
+          <span class="text-xs text-slate-400 font-body hidden md:inline-block">| แสดงตามเงื่อนไขตัวกรอง</span>
+        </div>
       </div>
 
       <!-- Pagination Bar Top -->
@@ -11614,6 +13205,396 @@ function closeDistrictDrilldownModal() {
 }
 
 /**
+ * Toggle Collapse/Expand for Project District Allocations Table
+ */
+function toggleProjectDistrictTable(index) {
+  const el = document.getElementById('proj-dist-table-' + index);
+  const icon = document.getElementById('icon-toggle-proj-' + index);
+  if (!el) return;
+  const isHidden = el.classList.contains('hidden');
+  if (isHidden) {
+    el.classList.remove('hidden');
+    if (icon) {
+      icon.classList.remove('fa-chevron-down');
+      icon.classList.add('fa-chevron-up');
+    }
+  } else {
+    el.classList.add('hidden');
+    if (icon) {
+      icon.classList.remove('fa-chevron-up');
+      icon.classList.add('fa-chevron-down');
+    }
+  }
+}
+
+/**
+ * Toggle Collapse/Expand for All Project District Allocations Tables
+ */
+function toggleAllProjectDistrictTables(expand) {
+  const containers = document.querySelectorAll('.proj-dist-table-container');
+  containers.forEach(el => {
+    const id = el.id.replace('proj-dist-table-', '');
+    const icon = document.getElementById('icon-toggle-proj-' + id);
+    if (expand) {
+      el.classList.remove('hidden');
+      if (icon) {
+        icon.classList.remove('fa-chevron-down');
+        icon.classList.add('fa-chevron-up');
+      }
+    } else {
+      el.classList.add('hidden');
+      if (icon) {
+        icon.classList.remove('fa-chevron-up');
+        icon.classList.add('fa-chevron-down');
+      }
+    }
+  });
+}
+
+/**
+ * Print / Export PDF for a Single Project's District Allocation Breakdown (Image 2 style)
+ */
+function printSingleProjectDistrictAllocation(projIdOrIndex) {
+  const list = window._currentDistrictReportFilteredList || state.districtReportState.rawReportList || [];
+  let item = list.find(it => it.project && (String(it.project.id) === String(projIdOrIndex) || String(it.project.project_code) === String(projIdOrIndex)));
+  if (!item) {
+    const numIdx = parseInt(projIdOrIndex, 10);
+    if (!isNaN(numIdx) && list[numIdx]) {
+      item = list[numIdx];
+    }
+  }
+  if (!item && state.districtReportState.rawReportList) {
+    item = state.districtReportState.rawReportList.find(it => it.project && (String(it.project.id) === String(projIdOrIndex) || String(it.project.project_code) === String(projIdOrIndex)));
+  }
+
+  if (!item) {
+    if (typeof showNotification === 'function') {
+      showNotification('warning', 'ไม่พบข้อมูลโครงการที่ต้องการพิมพ์');
+    } else {
+      alert('ไม่พบข้อมูลโครงการที่ต้องการพิมพ์');
+    }
+    return;
+  }
+
+  const p = item.project || {};
+  const dists = (item.districts || []).filter(d => (Number(d.allocated_amount) || 0) > 0);
+
+  let projAllocSum = 0;
+  let projSpentSum = 0;
+  let zeroDisbursementDistrictsCount = 0;
+  const serviceUnitsSet = new Set();
+
+  const distRowsHtml = dists.map(d => {
+    const allocAmt = Number(d.allocated_amount) || 0;
+    const spentAmt = Number(d.spent_amount) || 0;
+    const balAmt = allocAmt - spentAmt;
+    const pct = allocAmt > 0 ? (spentAmt / allocAmt) * 100 : 0;
+
+    projAllocSum += allocAmt;
+    projSpentSum += spentAmt;
+
+    if (spentAmt === 0 && allocAmt > 0) {
+      zeroDisbursementDistrictsCount += 1;
+    }
+
+    const units = d.service_units || [];
+    units.forEach(u => serviceUnitsSet.add(u));
+    const unitsCount = units.length;
+    const unitsText = unitsCount > 0 ? `${unitsCount} แห่ง (${units.join(', ')})` : '-';
+
+    let statusBadgeHtml = '';
+    if (spentAmt >= allocAmt && allocAmt > 0) {
+      statusBadgeHtml = `<span style="color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;padding:3px 8px;border-radius:5px;font-weight:600;font-size:10px;white-space:nowrap;display:inline-block;">🟢 เบิกครบแล้ว</span>`;
+    } else if (spentAmt > 0) {
+      statusBadgeHtml = `<span style="color:#b45309;background:#fef3c7;border:1px solid #fde68a;padding:3px 8px;border-radius:5px;font-weight:600;font-size:10px;white-space:nowrap;display:inline-block;">🟡 เบิกบางส่วน (${pct.toFixed(1)}%)</span>`;
+    } else {
+      statusBadgeHtml = `<span style="color:#be123c;background:#fff1f2;border:1px solid #fecdd3;padding:3px 8px;border-radius:5px;font-weight:600;font-size:10px;white-space:nowrap;display:inline-block;">🔴 ยังไม่เบิกจ่าย</span>`;
+    }
+
+    return `
+      <tr style="border-bottom:1px solid #e2e8f0;font-size:11px;">
+        <td style="padding:6px 8px;font-weight:600;color:#1e293b;white-space:nowrap;">
+          <span style="color:#047857;margin-right:4px;">📍</span>อ.${escapeHtml(d.district)}
+        </td>
+        <td style="padding:6px 8px;text-align:right;font-weight:600;color:#0f172a;font-family:monospace;white-space:nowrap;">${formatNum(allocAmt)} ฿</td>
+        <td style="padding:6px 8px;text-align:right;font-weight:600;color:#1d4ed8;font-family:monospace;white-space:nowrap;">${formatNum(spentAmt)} ฿</td>
+        <td style="padding:6px 8px;text-align:right;font-weight:600;color:${balAmt < 0 ? '#dc2626' : '#047857'};font-family:monospace;white-space:nowrap;">${formatNum(balAmt)} ฿</td>
+        <td style="padding:6px 8px;text-align:center;">
+          <div style="display:inline-flex;align-items:center;gap:5px;">
+            <div style="width:45px;background:#e2e8f0;border-radius:999px;height:6px;overflow:hidden;display:inline-block;">
+              <div style="height:100%;width:${Math.min(100, pct)}%;background:${pct >= 100 ? '#059669' : pct > 0 ? '#f59e0b' : '#cbd5e1'};"></div>
+            </div>
+            <span style="font-size:10px;font-weight:700;color:#334155;">${pct.toFixed(0)}%</span>
+          </div>
+        </td>
+        <td style="padding:6px 8px;color:#475569;font-size:10px;">${escapeHtml(unitsText)}</td>
+        <td style="padding:6px 8px;text-align:center;white-space:nowrap;">${statusBadgeHtml}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const projBalSum = projAllocSum - projSpentSum;
+  const projPctSum = projAllocSum > 0 ? (projSpentSum / projAllocSum) * 100 : 0;
+  const disbursedDistrictsCount = dists.filter(d => (d.spent_amount || 0) > 0).length;
+  const summaryUnitsText = `${serviceUnitsSet.size} หน่วยบริการ (เบิกแล้ว ${disbursedDistrictsCount} จาก ${dists.length} อำเภอ)`;
+
+  const nowThai = (typeof formatDateThai === 'function') 
+    ? formatDateThai(new Date().toISOString().split('T')[0]) + ' เวลา ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'
+    : new Date().toLocaleString('th-TH');
+
+  const printDocHtml = `
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>รายงานการจัดสรรงบประมาณลงพื้นที่ - ${escapeHtml(p.project_name || '')}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lazywasabi/thai-web-fonts@main/fonts/LINESeedSansTH/LINESeedSansTH.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap">
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 10mm 12mm;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    body {
+      font-family: 'LINE Seed Sans TH', 'Prompt', 'Sarabun', -apple-system, sans-serif;
+      margin: 0;
+      padding: 12px;
+      color: #0f172a;
+      background: #ffffff;
+      font-size: 11pt;
+      line-height: 1.35;
+    }
+    .report-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 600;
+      margin-right: 4px;
+      margin-bottom: 3px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    th {
+      background-color: #1e293b;
+      color: #ffffff;
+      padding: 6px 10px;
+      font-weight: 600;
+      font-size: 10.5px;
+      text-align: left;
+    }
+    tfoot tr {
+      background-color: #ecfdf5;
+      font-weight: 700;
+      border-top: 2px solid #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <!-- Document Header -->
+  <div style="border-bottom: 2px solid #047857; padding-bottom: 8px; margin-bottom: 10px;">
+    <div style="font-size: 14px; font-weight: 700; color: #064e3b; display: flex; align-items: center; gap: 6px;">
+      <span>🏢 สำนักงานสาธารณสุขจังหวัดเลย</span>
+      <span style="font-size: 11px; font-weight: normal; color: #64748b;">| กลุ่มงานพัฒนายุทธศาสตร์สาธารณสุข</span>
+    </div>
+    <div style="font-size: 12px; font-weight: 600; color: #047857; margin-top: 2px;">
+      ระบบบริหารจัดการแผนงานโครงการและงบประมาณ (BMD LOEI)
+    </div>
+    <div style="font-size: 13px; font-weight: 700; color: #1e293b; margin-top: 3px; white-space: nowrap;">
+      รายงานรายละเอียดการจัดสรรงบประมาณลงพื้นที่ระดับโครงการ (Executive Area Breakdown)
+    </div>
+  </div>
+
+  <!-- Project Card Container (Image 2 Structure) -->
+  <div class="report-card">
+    <!-- Project Header with Badges -->
+    <div style="background: #f8fafc; padding: 10px 14px; border-bottom: 1px solid #e2e8f0;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 6px;">
+        <div style="flex: 1;">
+          ${p.project_no ? `<span class="badge" style="background:#1e293b;color:#fff;">ลำดับที่ ${escapeHtml(p.project_no)}</span>` : ''}
+          ${p.project_code ? `<span class="badge" style="background:#d1fae5;color:#065f46;">${escapeHtml(p.project_code)}</span>` : ''}
+          ${p.workgroup ? `<span class="badge" style="background:#dbeafe;color:#1e40af;">${escapeHtml(p.workgroup)}</span>` : ''}
+          ${p.budget_type_name ? `<span class="badge" style="background:#f3e8ff;color:#6b21a8;">${escapeHtml(p.budget_type_name)}</span>` : ''}
+          ${p.budget_source ? `<span class="badge" style="background:#fef3c7;color:#92400e;">${escapeHtml(p.budget_source)}</span>` : ''}
+          <span class="badge" style="background:#0f766e;color:#fff;">กระจาย ${dists.length} อำเภอ</span>
+          ${zeroDisbursementDistrictsCount > 0 ? `
+            <span class="badge" style="background:#ffe4e6;color:#9f1239;border:1px solid #fecdd3;">
+              ⚠️ รอเร่งรัด ${zeroDisbursementDistrictsCount} อำเภอที่ยังไม่เบิกจ่าย
+            </span>
+          ` : `
+            <span class="badge" style="background:#d1fae5;color:#065f46;border:1px solid #a7f3d0;">
+              ✅ มีการเบิกจ่ายครบทุกอำเภอ
+            </span>
+          `}
+        </div>
+        <div style="text-align: right; font-size: 11px; font-family: monospace; color: #475569; white-space: nowrap;">
+          งบจัดสรรรวม: <strong style="font-size: 13px; color: #0f172a;">${formatNum(projAllocSum || p.approved_budget || p.approved_plan_budget || 0)} ฿</strong>
+        </div>
+      </div>
+
+      <!-- Project Name & Activities -->
+      <div style="margin-top: 8px; font-size: 12px; line-height: 1.45;">
+        <div style="font-weight: 700; font-size: 13px; color: #0f172a;">
+          <span style="color:#047857;">📌 โครงการ:</span> ${escapeHtml(p.project_name || '-')}
+          ${p.fiscal_year ? `<span style="font-weight: normal; color: #64748b; font-size: 11px;">(ปีงบประมาณ ${p.fiscal_year})</span>` : ''}
+        </div>
+        ${p.main_activity ? `
+          <div style="color: #334155; margin-top: 3px; padding-left: 14px;">
+            <span style="font-weight: 700; color: #1d4ed8;">🔹 กิจกรรมหลัก:</span> ${escapeHtml(p.main_activity)}
+          </div>
+        ` : ''}
+        ${p.sub_activity ? `
+          <div style="color: #0f766e; margin-top: 2px; padding-left: 14px;">
+            <span style="font-weight: 700; color: #0d9488;">➔ กิจกรรมย่อย:</span> ${escapeHtml(p.sub_activity)}
+          </div>
+        ` : ''}
+      </div>
+    </div>
+
+    <!-- District Allocations Table -->
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 17%; white-space: nowrap;">อำเภอที่ได้รับจัดสรร</th>
+          <th style="width: 13%; text-align: right;">งบจัดสรร</th>
+          <th style="width: 13%; text-align: right;">เบิกจ่ายแล้ว</th>
+          <th style="width: 13%; text-align: right;">คงเหลือ</th>
+          <th style="width: 11%; text-align: center;">ความก้าวหน้า</th>
+          <th style="width: 14%;">หน่วยบริการที่ส่งหลักฐาน</th>
+          <th style="width: 19%; text-align: center; white-space: nowrap;">สถานะการเบิกจ่าย</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${distRowsHtml || `<tr><td colspan="7" style="text-align:center;padding:12px;color:#94a3b8;font-style:italic;">ไม่พบรายละเอียดข้อมูลจัดสรรรายอำเภอ</td></tr>`}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td style="padding: 7px 8px; white-space: nowrap;">รวม ${dists.length} อำเภอ</td>
+          <td style="padding: 7px 8px; text-align: right; color: #047857; font-family: monospace; white-space: nowrap;">${formatNum(projAllocSum)} ฿</td>
+          <td style="padding: 7px 8px; text-align: right; color: #1d4ed8; font-family: monospace; white-space: nowrap;">${formatNum(projSpentSum)} ฿</td>
+          <td style="padding: 7px 8px; text-align: right; color: ${projBalSum < 0 ? '#dc2626' : '#047857'}; font-family: monospace; white-space: nowrap;">${formatNum(projBalSum)} ฿</td>
+          <td style="padding: 7px 8px; text-align: center; color: #047857;">${projPctSum.toFixed(1)}%</td>
+          <td style="padding: 7px 8px; color: #334155; font-size: 10px;">${escapeHtml(summaryUnitsText)}</td>
+          <td style="padding: 7px 8px; text-align: center; color: #047857; font-size: 10px; white-space: nowrap;">ภาพรวมโครงการ</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <!-- Bottom Info & Signatures Block for Official Use -->
+  <div style="margin-top: 24px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid;">
+    <div style="font-size: 11px; color: #334155; line-height: 1.6; text-align: left;">
+      <div style="font-weight: 700; color: #0f172a; font-size: 11.5px;">
+        ปีงบประมาณ พ.ศ. <strong>${escapeHtml(String(p.fiscal_year || 2570))}</strong>
+      </div>
+      <div style="color: #64748b; font-size: 10px; margin-top: 2px;">
+        พิมพ์เมื่อ: ${nowThai}
+      </div>
+      <div style="color: #047857; font-size: 10px; margin-top: 2px; font-weight: 500;">
+        ข้อมูลเชื่อมโยงกับฐานข้อมูล BMD LOEI แบบ Real-time
+      </div>
+    </div>
+    <div style="text-align: center; width: 260px; font-size: 11px; line-height: 1.6;">
+      <div>ลงชื่อ..............................................................ผู้รายงาน</div>
+      <div style="margin-top: 4px;">(............................................................)</div>
+      <div style="margin-top: 2px; color: #475569;">ผู้รับผิดชอบโครงการ / ผู้จัดทำรายงาน</div>
+      <div style="margin-top: 2px; color: #64748b;">วันที่ ......../......../............</div>
+    </div>
+  </div>
+
+  <!-- Print Footer Attribution -->
+  <div style="margin-top: 16px; border-top: 1px dashed #cbd5e1; padding-top: 6px; display: flex; justify-content: space-between; font-size: 9px; color: #94a3b8;">
+    <div>ระบบ BMD LOEI | สำนักงานสาธารณสุขจังหวัดเลย</div>
+    <div>เอกสารกำกับติดตามงบประมาณลงพื้นที่รายโครงการ</div>
+  </div>
+</body>
+</html>
+  `;
+
+  // Display in modal or trigger print
+  const iframe = document.getElementById('pdf-preview-iframe');
+  const previewModal = document.getElementById('modal-pdf-preview');
+  
+  if (iframe && previewModal) {
+    const modalTitle = previewModal.querySelector('h3');
+    if (modalTitle) {
+      modalTitle.innerHTML = `<i class="fa-solid fa-file-pdf text-red-600 text-base"></i> ตัวอย่างรายงานจัดสรรงบประมาณลงพื้นที่: ${escapeHtml(p.project_code || p.project_name || '')}`;
+    }
+
+    const idoc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+    if (idoc) {
+      idoc.open();
+      idoc.write(printDocHtml);
+      idoc.close();
+    }
+
+    const btnDownload = document.getElementById('btn-preview-download');
+    if (btnDownload) {
+      btnDownload.innerHTML = '<i class="fa-solid fa-file-pdf"></i> บันทึกเป็น PDF';
+      btnDownload.onclick = () => {
+        if (iframe && iframe.contentWindow) {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        }
+      };
+    }
+
+    const btnPrint = document.getElementById('btn-preview-print');
+    if (btnPrint) {
+      btnPrint.onclick = () => {
+        if (iframe && iframe.contentWindow) {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        }
+      };
+    }
+
+    previewModal.classList.remove('hidden');
+    previewModal.style.display = 'flex';
+
+    setTimeout(() => {
+      try {
+        if (iframe && iframe.contentWindow) {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        }
+      } catch (e) {
+        console.warn('Auto print trigger error:', e);
+      }
+    }, 400);
+  } else {
+    const printWin = window.open('', '_blank');
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(printDocHtml);
+      printWin.document.close();
+      setTimeout(() => {
+        printWin.focus();
+        printWin.print();
+      }, 500);
+    }
+  }
+}
+window.printSingleProjectDistrictAllocation = printSingleProjectDistrictAllocation;
+
+/**
  * Print Executive Briefing (1-Page A4 Area Summary)
  */
 function printDistrictExecutiveBriefing() {
@@ -11722,6 +13703,20 @@ window.changeDistrictReportPage = changeDistrictReportPage;
 window.changeDistrictReportPageSize = changeDistrictReportPageSize;
 
 // ==========================================
+// PRESENTATION SLIDES MODULE
+// ==========================================
+function openPresentationSlides() {
+  const currentUrl = window.location.href;
+  if (currentUrl.includes('script.google.com')) {
+    const base = currentUrl.split('?')[0];
+    window.open(base + '?page=slides', '_blank');
+  } else {
+    window.open('bmd_presentation_slides.html', '_blank');
+  }
+}
+window.openPresentationSlides = openPresentationSlides;
+
+// ==========================================
 // COVER SHEET A4 TEMPLATE ENGINE (ใบปะหน้าขออนุมัติเบิกจ่าย/ยืมเงิน)
 // ==========================================
 let currentCoverSheetTargetPlan = null;
@@ -11735,6 +13730,7 @@ function openCoverSheetModal(targetPlanId, prefillAmount) {
 
     form.reset();
     currentCoverSheetTargetPlan = null;
+    onCoverSheetDocTypeChange('disburse');
 
     // 1. Initial Thai Datepickers
     const today = new Date();
@@ -12031,6 +14027,207 @@ function formatThaiDateForDoc(isoDateStr) {
   return day + ' ' + month + ' ' + year;
 }
 
+function splitThaiTextSmart(text, isProjectName) {
+  text = (text || '').trim();
+  if (!text) return [''];
+
+  const maxLines = isProjectName ? 2 : 3;
+  // Maximum character capacity per line:
+  // Line 1: ~74 chars for project, ~76 chars for activity
+  const targetL1 = isProjectName ? 74 : 76;
+  // Line 2 & 3: full 160mm width without label (~88 chars)
+  const targetOther = 88;
+
+  // 1. Check if whole text already fits within single line
+  const singleLimit = isProjectName ? 72 : 75;
+  if (text.length <= singleLimit) {
+    return [text];
+  }
+
+  // 2. Specific check for project 1 'แห่งชาติ'
+  const hengChatIdx = text.indexOf('แห่งชาติ');
+  if (hengChatIdx !== -1 && text.length <= 130 && hengChatIdx <= 95) {
+    return [text.substring(0, hengChatIdx).trim(), text.substring(hengChatIdx).trim()];
+  }
+
+  // Thai vowels and punctuation marks that can NEVER start a new line
+  const invalidStarters = 'ะัาำิีึืฺุู็่้๊๋์ํ๎ฯ)!,.:;?';
+
+  const findCleanCut = function(str, maxLimit) {
+    if (str.length <= maxLimit) return str.length;
+
+    // A. Native Thai Word Boundary via Intl.Segmenter
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      const segmenter = new Intl.Segmenter('th', { granularity: 'word' });
+      let candidate = -1;
+      const minLookback = Math.max(15, maxLimit - 18);
+      for (const seg of segmenter.segment(str)) {
+        if (seg.index >= minLookback && seg.index <= maxLimit) {
+          candidate = seg.index;
+        }
+        if (seg.index > maxLimit) break;
+      }
+      if (candidate > 0) {
+        while (candidate > 0 && invalidStarters.includes(str[candidate])) {
+          candidate--;
+        }
+        if (candidate >= minLookback) return candidate;
+      }
+    }
+
+    // B. Known clean Thai phrase delimiters
+    const markers = [
+      ' (', '(', ' และพัฒนา', 'และพัฒนา', ' และการ', 'และการ', ' และ', 'และ',
+      'ที่เป็น', 'ที่ผลิต', 'ที่มี', 'ที่', 'เพื่อส่งเสริม', 'เพื่อ', 'ในการ',
+      'ด้าน', 'ของ', 'ให้สามารถ', 'ให้ได้', 'ให้', 'ดูแล', 'แห่งชาติ', 'ประจำปี', 'โครงการ', '/', ' '
+    ];
+    const minS = Math.max(15, maxLimit - 18);
+    for (let m = 0; m < markers.length; m++) {
+      const idx = str.lastIndexOf(markers[m], maxLimit);
+      if (idx >= minS) {
+        let cut = idx;
+        while (cut > 0 && invalidStarters.includes(str[cut])) cut--;
+        return cut;
+      }
+    }
+
+    // C. Fallback: walk backwards from maxLimit to avoid breaking vowels
+    let cut = maxLimit;
+    while (cut > 0 && invalidStarters.includes(str[cut])) {
+      cut--;
+    }
+    return cut > 0 ? cut : maxLimit;
+  };
+
+  const lines = [];
+  let remaining = text;
+
+  for (let l = 1; l <= maxLines; l++) {
+    const limit = (l === 1) ? targetL1 : targetOther;
+
+    if (l === maxLines) {
+      if (remaining.length <= limit) {
+        lines.push(remaining.trim());
+      } else {
+        const cut = findCleanCut(remaining, limit - 4);
+        const chunk = remaining.substring(0, cut).trim();
+        lines.push(chunk + ' ฯ');
+      }
+      break;
+    }
+
+    if (remaining.length <= limit) {
+      lines.push(remaining.trim());
+      break;
+    }
+
+    const cut = findCleanCut(remaining, limit);
+    const chunk = remaining.substring(0, cut).trim();
+    lines.push(chunk);
+    remaining = remaining.substring(cut).trim();
+  }
+
+  return lines;
+}
+
+function renderDottedFieldHTML(label, text, isProjectName) {
+  const lines = splitThaiTextSmart(text, isProjectName);
+  if (lines.length === 1) {
+    return '<div class="proj-field-row"><strong class="proj-field-label">' + label + '</strong><span class="proj-field-fill">' + escapeHtml(lines[0]) + '</span></div>';
+  }
+  let out = '';
+  for (let i = 0; i < lines.length; i++) {
+    const isFirst = (i === 0);
+    const isLast = (i === lines.length - 1);
+    // Apply Thai distributed justification on lines before the last line so text stretches to fill the line
+    const justifyClass = !isLast ? ' proj-field-justify' : '';
+    out += '<div class="proj-field-row">';
+    if (isFirst) {
+      out += '<strong class="proj-field-label">' + label + '</strong>';
+    }
+    out += '<span class="proj-field-fill' + justifyClass + '"' + (!isFirst ? ' style="padding-left: 0;"' : '') + '>' + escapeHtml(lines[i]) + '</span>';
+    out += '</div>';
+  }
+  return out;
+}
+
+function onCoverSheetDocTypeChange(docType) {
+  const lblDisburse = document.getElementById('label-doc-type-disburse');
+  const lblLoan = document.getElementById('label-doc-type-loan');
+  const chkLoan = document.getElementById('chk-cover-sheet-exp-loan') || document.querySelector('input[name="cover-sheet-exp-type"][value="loan"]');
+  const lblLoanExp = document.getElementById('label-cover-sheet-exp-loan') || (chkLoan ? chkLoan.closest('label') : null);
+  const chkTraining = document.querySelector('input[name="cover-sheet-exp-type"][value="training"]');
+  const elOtherText = document.getElementById('cover-sheet-other-text');
+  
+  if (docType === 'loan') {
+    if (lblLoan) {
+      lblLoan.classList.remove('border-slate-200', 'bg-white');
+      lblLoan.classList.add('border-2', 'border-amber-500', 'bg-amber-50/80');
+    }
+    if (lblDisburse) {
+      lblDisburse.classList.remove('border-2', 'border-emerald-500', 'bg-emerald-50/80');
+      lblDisburse.classList.add('border', 'border-slate-200', 'bg-white');
+    }
+    // 1. Enable and check only loan
+    if (chkLoan) {
+      chkLoan.disabled = false;
+      chkLoan.checked = true;
+    }
+    if (lblLoanExp) {
+      lblLoanExp.classList.remove('opacity-40', 'cursor-not-allowed', 'pointer-events-none');
+      lblLoanExp.classList.add('cursor-pointer');
+    }
+    // 2. Uncheck and disable ALL other expense checkboxes
+    document.querySelectorAll('input[name="cover-sheet-exp-type"]').forEach(c => {
+      if (c.value !== 'loan') {
+        c.checked = false;
+        c.disabled = true;
+        const parentLbl = c.closest('label');
+        if (parentLbl) {
+          parentLbl.classList.add('opacity-40', 'cursor-not-allowed', 'pointer-events-none');
+        }
+      }
+    });
+    if (elOtherText) {
+      elOtherText.value = '';
+      elOtherText.disabled = true;
+    }
+  } else {
+    if (lblDisburse) {
+      lblDisburse.classList.remove('border', 'border-slate-200', 'bg-white');
+      lblDisburse.classList.add('border-2', 'border-emerald-500', 'bg-emerald-50/80');
+    }
+    if (lblLoan) {
+      lblLoan.classList.remove('border-2', 'border-amber-500', 'bg-amber-50/80');
+      lblLoan.classList.add('border', 'border-slate-200', 'bg-white');
+    }
+    // 1. Disable and uncheck loan
+    if (chkLoan) {
+      chkLoan.checked = false;
+      chkLoan.disabled = true;
+    }
+    if (lblLoanExp) {
+      lblLoanExp.classList.add('opacity-40', 'cursor-not-allowed', 'pointer-events-none');
+      lblLoanExp.classList.remove('cursor-pointer');
+    }
+    // 2. Enable all other expense checkboxes
+    document.querySelectorAll('input[name="cover-sheet-exp-type"]').forEach(c => {
+      if (c.value !== 'loan') {
+        c.disabled = false;
+        const parentLbl = c.closest('label');
+        if (parentLbl) {
+          parentLbl.classList.remove('opacity-40', 'cursor-not-allowed', 'pointer-events-none');
+        }
+      }
+    });
+    // If no other expenses are checked, default to training
+    const checkedOther = Array.from(document.querySelectorAll('input[name="cover-sheet-exp-type"]:checked')).filter(c => c.value !== 'loan');
+    if (checkedOther.length === 0 && chkTraining) {
+      chkTraining.checked = true;
+    }
+  }
+}
+
 function buildCoverSheetHTML(docData) {
   const tplEl = document.getElementById('tpl-cover-sheet');
   if (!tplEl) return '';
@@ -12054,12 +14251,35 @@ function buildCoverSheetHTML(docData) {
   const otherSourceBudget = docData.sourceRow === 'other' ? (docData.budgetCode || '') : '';
   const otherSourceAct = docData.sourceRow === 'other' ? (docData.activityCode || '') : '';
 
+  const docType = docData.docType || 'disburse';
+  let docSubject = 'ส่งหลักฐานเพื่อขออนุมัติเบิกจ่ายเงินงบประมาณ/เงินนอกงบประมาณ';
+  let docBodyHTML = '';
+  let signLabel = 'ผู้ส่งเบิก';
+  let financeOpinion = 'เห็นควรอนุมัติให้เบิกจ่ายได้';
+
+  if (docType === 'loan') {
+    docSubject = 'ส่งหลักฐานเพื่อขอยืมเงินงบประมาณ/เงินนอกงบประมาณ';
+    docBodyHTML = 'ด้วย <strong>' + escapeHtml(docData.workgroup || '') + '</strong> ได้ส่งหลักฐานการขอ ยืมเงิน งบประมาณ/เงินนอกงบประมาณ <span style="white-space: nowrap;">เพื่อให้ สำนักงานสาธารณสุขจังหวัดเลย</span> ตรวจสอบการ ยืมเงิน สำหรับรายการจัดสรรงบประมาณ ดังนี้';
+    signLabel = 'ผู้ขอยืม';
+    financeOpinion = 'เห็นควรอนุมัติให้ยืมเงินได้';
+  } else {
+    docSubject = 'ส่งหลักฐานเพื่อขออนุมัติเบิกจ่ายเงินงบประมาณ/เงินนอกงบประมาณ';
+    docBodyHTML = 'ด้วย <strong>' + escapeHtml(docData.workgroup || '') + '</strong> ได้ส่งหลักฐานการขอ เบิกจ่าย งบประมาณ/เงินนอกงบประมาณ <span style="white-space: nowrap;">เพื่อให้ สำนักงานสาธารณสุขจังหวัดเลย</span> ตรวจสอบการ เบิกจ่ายเงิน สำหรับรายการจัดสรรงบประมาณ ดังนี้';
+    signLabel = 'ผู้ส่งเบิก';
+    financeOpinion = 'เห็นควรอนุมัติให้เบิกจ่ายได้';
+  }
+
   const replacements = {
+    '{{docSubject}}': docSubject,
+    '{{docBodyHTML}}': docBodyHTML,
+    '{{signLabel}}': signLabel,
+    '{{financeOpinion}}': financeOpinion,
     '{{workgroup}}': escapeHtml(docData.workgroup || ''),
     '{{docNo}}': escapeHtml(cleanNo),
     '{{docDate}}': escapeHtml(formatThaiDateForDoc(docData.docDate)),
     '{{projName}}': escapeHtml(docData.projName || ''),
     '{{actTitle}}': escapeHtml(docData.actTitle || ''),
+    '{{projFieldsHTML}}': renderDottedFieldHTML('ชื่อโครงการ:', docData.projName || '', true) + renderDottedFieldHTML('กิจกรรม:', docData.actTitle || '', false),
     '{{chk_utility}}': isChecked('utility'),
     '{{chk_travel}}': isChecked('travel'),
     '{{chk_loan}}': isChecked('loan'),
@@ -12104,6 +14324,8 @@ function generateCoverSheetPDF(mode) {
     const elDocDate = document.getElementById('cover-sheet-doc-date');
     const elAmount = document.getElementById('cover-sheet-amount');
 
+    const elDocType = document.querySelector('input[name="cover-sheet-doc-type"]:checked');
+    const docType = elDocType ? elDocType.value : 'disburse';
     const workgroup = elWorkgroup ? elWorkgroup.value.trim() : '';
     const docNo = elDocNo ? elDocNo.value.trim() : '';
     const docDate = elDocDate ? elDocDate.value : '';
@@ -12155,6 +14377,23 @@ function generateCoverSheetPDF(mode) {
     const elOtherText = document.getElementById('cover-sheet-other-text');
     const otherText = elOtherText ? elOtherText.value.trim() : '';
 
+    // Validation: ถ้าเป็นขออนุมัติเบิกจ่ายเงิน ต้องบังคับเลือกรายละเอียดค่าใช้จ่ายอย่างน้อย 1 รายการ (ยกเว้น สัญญายืมเงิน)
+    if (docType === 'disburse') {
+      const disburseExpTypes = checkedExpTypes.filter(t => t !== 'loan');
+      if (disburseExpTypes.length === 0) {
+        showNotification('warning', 'กรณีขออนุมัติเบิกจ่ายเงิน กรุณาเลือก 4. รายละเอียดค่าใช้จ่าย อย่างน้อย 1 รายการ (ยกเว้น สัญญายืมเงิน)');
+        return;
+      }
+    } else if (docType === 'loan') {
+      checkedExpTypes.length = 0;
+      checkedExpTypes.push('loan');
+    }
+
+    if (checkedExpTypes.includes('other') && !otherText) {
+      showNotification('warning', 'กรุณาระบุรายละเอียดค่าใช้จ่ายเพิ่มเติม (กรณีเลือก อื่น ๆ)');
+      return;
+    }
+
     const projNo = currentCoverSheetTargetPlan.project_no ? ('[' + currentCoverSheetTargetPlan.project_no + '] ') : '';
     const projName = projNo + (currentCoverSheetTargetPlan.project_name || '-');
     let actTitle = currentCoverSheetTargetPlan.main_activity || currentCoverSheetTargetPlan.project_name || '-';
@@ -12163,6 +14402,7 @@ function generateCoverSheetPDF(mode) {
     }
 
     const docData = {
+      docType: docType,
       workgroup: workgroup,
       docNo: docNo,
       docDate: docDate,
@@ -12219,15 +14459,31 @@ function generateCoverSheetPDF(mode) {
         previewModal.style.display = 'flex';
       }
     } else if (mode === 'print' || mode === 'download') {
+      const triggerPrint = (targetWin) => {
+        const doPrint = () => {
+          try {
+            targetWin.focus();
+            targetWin.print();
+          } catch (e) {
+            console.error('Print trigger error:', e);
+          }
+        };
+        const img = targetWin.document && targetWin.document.querySelector('.krut-img');
+        if (img && !img.complete) {
+          img.onload = doPrint;
+          img.onerror = doPrint;
+          setTimeout(doPrint, 1200);
+        } else {
+          setTimeout(doPrint, 300);
+        }
+      };
+
       const printWin = window.open('', '_blank');
       if (printWin) {
         printWin.document.open();
         printWin.document.write(sheetContent);
         printWin.document.close();
-        setTimeout(() => {
-          printWin.focus();
-          printWin.print();
-        }, 500);
+        triggerPrint(printWin);
       } else {
         const iframe = document.createElement('iframe');
         iframe.style.position = 'fixed';
@@ -12242,12 +14498,7 @@ function generateCoverSheetPDF(mode) {
           idoc.open();
           idoc.write(sheetContent);
           idoc.close();
-          setTimeout(() => {
-            if (iframe.contentWindow) {
-              iframe.contentWindow.focus();
-              iframe.contentWindow.print();
-            }
-          }, 400);
+          triggerPrint(iframe.contentWindow);
         }
       }
     }

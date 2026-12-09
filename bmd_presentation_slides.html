@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>สไลด์นำเสนอระบบ BMD LOEI | สำนักงานสาธารณสุขจังหวัดเลย</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- FontAwesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- Google & Thai Web Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lazywasabi/thai-web-fonts@main/fonts/LINESeedSansTH/LINESeedSansTH.css">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            heading: ['Prompt', 'LINE Seed Sans TH', 'sans-serif'],
+            body: ['Sarabun', 'LINE Seed Sans TH', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              300: '#6ee7b7',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+              950: '#022c22',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Sarabun', 'LINE Seed Sans TH', sans-serif;
+      background-color: #0b1320;
+      color: #1e293b;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    h1, h2, h3, h4, h5, h6, .font-heading {
+      font-family: 'Prompt', 'LINE Seed Sans TH', sans-serif;
+    }
+    .slide-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 20%, #13271f 0%, #08110e 100%);
+    }
+    .slide-card {
+      width: 95vw;
+      max-width: 1400px;
+      height: 88vh;
+      max-height: 820px;
+      background: #ffffff;
+      border-radius: 24px;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      animation: fadeInSlide 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .slide-card.active {
+      display: flex;
+    }
+    @keyframes fadeInSlide {
+      from {
+        opacity: 0;
+        transform: scale(0.985) translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    /* Print Styles for A4 Landscape Handout */
+    @media print {
+      body {
+        background: #ffffff !important;
+        overflow: visible !important;
+      }
+      .slide-container {
+        display: block !important;
+        height: auto !important;
+        background: transparent !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .slide-card {
+        display: flex !important;
+        width: 100% !important;
+        height: 100vh !important;
+        max-width: none !important;
+        max-height: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always !important;
+        page-break-inside: avoid !important;
+        border: none !important;
+      }
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+    }
+
+    /* Grid Overview Modal */
+    #grid-overview {
+      display: none;
+    }
+    #grid-overview.active {
+      display: flex;
+    }
+  </style>
+</head>
+<body class="select-none">
+
+  <!-- TOP PROGRESS BAR -->
+  <div class="fixed top-0 left-0 right-0 h-1.5 bg-slate-800 z-50 no-print">
+    <div id="progress-bar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-300 transition-all duration-300 w-[12.5%]"></div>
+  </div>
+
+  <!-- FLOATING NAVIGATION CONTROLS (BOTTOM CENTER) -->
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-2 flex items-center gap-3 shadow-2xl no-print text-white">
+    <button onclick="prevSlide()" title="สไลด์ก่อนหน้า (Left Arrow / PageUp)" class="w-9 h-9 rounded-xl hover:bg-slate-800 flex items-center justify-center transition active:scale-95 text-slate-300 hover:text-white cursor-pointer">
+      <i class="fa-solid fa-chevron-left text-sm"></i>
+    </button>
+    <div class="font-heading font-semibold text-xs tracking-wider px-2 text-slate-300 flex items-center gap-1.5">
+      <span id="current-slide-num" class="text-emerald-400 font-bold text-sm">1</span>
+      <span class="text-slate-500">/</span>
+      <span id="total-slides-num" class="text-slate-400">8</span>
+    </div>
+    <button onclick="nextSlide()" title="สไลด์ถัดไป (Right Arrow / Space / PageDown)" class="w-9 h-9 rounded-xl hover:bg-slate-800 flex items-center justify-center transition active:scale-95 text-slate-300 hover:text-white cursor-pointer">
+      <i class="fa-solid fa-chevron-right text-sm"></i>
+    </button>
+    <div class="w-px h-5 bg-slate-700 mx-1"></div>
+    <button onclick="toggleGridOverview()" title="ดูภาพรวมสไลด์ทั้งหมด (กด G)" class="w-9 h-9 rounded-xl hover:bg-slate-800 flex items-center justify-center transition active:scale-95 text-slate-300 hover:text-white cursor-pointer">
+      <i class="fa-solid fa-table-cells-large text-sm"></i>
+    </button>
+    <button onclick="toggleFullscreen()" title="แสดงเต็มจอ (กด F)" class="w-9 h-9 rounded-xl hover:bg-slate-800 flex items-center justify-center transition active:scale-95 text-slate-300 hover:text-white cursor-pointer">
+      <i id="fs-icon" class="fa-solid fa-expand text-sm"></i>
+    </button>
+    <button onclick="window.print()" title="พิมพ์สไลด์เป็นเอกสารหรือบันทึก PDF" class="w-9 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 flex items-center justify-center transition active:scale-95 text-white shadow-lg shadow-emerald-900/40 cursor-pointer">
+      <i class="fa-solid fa-print text-sm"></i>
+    </button>
+  </div>
+
+  <!-- SLIDE CONTAINER -->
+  <main class="slide-container">
+
+    <!-- ==========================================
+         SLIDE 1: หน้าปก (TITLE COVER)
+         ========================================== -->
+    <section class="slide-card active" data-slide="1">
+      <div class="h-full flex flex-col justify-between p-8 sm:p-12 bg-gradient-to-br from-emerald-950 via-slate-900 to-emerald-900 text-white relative overflow-hidden">
+        <!-- Decorative Glow & Shapes -->
+        <div class="absolute -right-24 -top-24 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -left-20 -bottom-20 w-80 h-80 bg-teal-400/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <!-- Top Header Info -->
+        <div class="flex items-center justify-between border-b border-emerald-800/60 pb-5 z-10">
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 p-0.5 shadow-lg flex items-center justify-center">
+              <div class="w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center">
+                <i class="fa-solid fa-chart-line text-emerald-400 text-xl"></i>
+              </div>
+            </div>
+            <div>
+              <div class="font-heading font-bold text-lg tracking-wide text-emerald-300">BMD LOEI</div>
+              <div class="text-xs text-slate-400">Budget & Management Dashboard</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 bg-emerald-900/60 border border-emerald-700/60 px-3.5 py-1.5 rounded-full text-xs font-heading font-medium text-emerald-200">
+            <i class="fa-solid fa-building-shield text-emerald-400"></i>
+            สำนักงานสาธารณสุขจังหวัดเลย
+          </div>
+        </div>
+
+        <!-- Hero Content -->
+        <div class="my-auto py-6 z-10 max-w-4xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold mb-4">
+            <i class="fa-solid fa-sparkles text-amber-300"></i>
+            นวัตกรรมระบบการเงินการคลังและแผนงานภาครัฐ 2570
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-heading font-extrabold text-white leading-tight mb-4 tracking-tight">
+            ระบบบริหารจัดการแผนงานและงบประมาณ
+          </h1>
+          <p class="text-lg sm:text-2xl font-heading font-light text-emerald-200/90 leading-relaxed">
+            "ขับเคลื่อนแผนงาน โปร่งใส ติดตามงบประมาณได้แบบ <span class="font-semibold text-amber-300 underline decoration-amber-400/60 underline-offset-4">Real-time</span> ทุกมิติ"
+          </p>
+
+          <!-- 4 Core Pillars Pills -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-8">
+            <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs flex items-center gap-3">
+              <i class="fa-solid fa-wallet text-emerald-400 text-lg"></i>
+              <div>
+                <div class="font-heading font-bold text-xs text-white">งบประมาณ สป./เงินนอก</div>
+                <div class="text-[11px] text-slate-400">ครอบคลุมทุกแหล่งงบ</div>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs flex items-center gap-3">
+              <i class="fa-solid fa-magnifying-glass-chart text-teal-400 text-lg"></i>
+              <div>
+                <div class="font-heading font-bold text-xs text-white">ค้นหาโครงการ-กิจกรรม</div>
+                <div class="text-[11px] text-slate-400">รวดเร็วใน 3 วินาที</div>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs flex items-center gap-3">
+              <i class="fa-solid fa-map-location-dot text-amber-400 text-lg"></i>
+              <div>
+                <div class="font-heading font-bold text-xs text-white">กำกับงบ 14 อำเภอ</div>
+                <div class="text-[11px] text-slate-400">เปรียบเทียบจัดสรร vs จ่าย</div>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs flex items-center gap-3">
+              <i class="fa-solid fa-file-invoice text-sky-400 text-lg"></i>
+              <div>
+                <div class="font-heading font-bold text-xs text-white">พิมพ์ใบปะหน้า A4</div>
+                <div class="text-[11px] text-slate-400">ตราครุฑ 1.5 ซม. 1-Click</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Info -->
+        <div class="flex flex-wrap items-center justify-between border-t border-emerald-800/60 pt-4 text-xs text-slate-400 z-10">
+          <div>ผู้นำเสนอ: <span class="text-white font-medium">กลุ่มงานพัฒนายุทธศาสตร์สาธารณสุข สำนักงานสาธารณสุขจังหวัดเลย</span></div>
+          <div class="flex items-center gap-4">
+            <span>กดปุ่ม <kbd class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono text-[10px]">Space</kbd> หรือ <kbd class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono text-[10px]">→</kbd> เพื่อเริ่มสไลด์ถัดไป</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SLIDE 2: วัตถุประสงค์ & ทำไมต้องเปลี่ยน (WHY BMD LOEI)
+         ========================================== -->
+    <section class="slide-card" data-slide="2">
+      <div class="h-full flex flex-col justify-between p-8 sm:p-10 bg-slate-50">
+        <!-- Slide Header -->
+        <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+          <div>
+            <span class="text-xs font-heading font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+              01 • ความเป็นมา & วัตถุประสงค์
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-heading font-bold text-slate-800 mt-1.5">
+              ทำไมทุกกลุ่มงานจึงต้องเปลี่ยนผ่านสู่ <span class="text-emerald-700">BMD LOEI</span> ?
+            </h2>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-lightbulb"></i>
+          </div>
+        </div>
+
+        <!-- Comparative Cards (Before vs After) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-auto">
+          <!-- Before: อดีตที่ยุ่งยาก -->
+          <div class="bg-white rounded-2xl p-6 border border-rose-200 shadow-sm relative overflow-hidden">
+            <div class="absolute top-0 left-0 right-0 h-1.5 bg-rose-500"></div>
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg font-bold">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+              </div>
+              <div>
+                <h3 class="font-heading font-bold text-base text-rose-800">ปัญหาและความยุ่งยากในอดีต (Pain Points)</h3>
+                <p class="text-xs text-slate-500">การบริหารงานโครงการแบบไฟล์กระจัดกระจาย</p>
+              </div>
+            </div>
+            <ul class="space-y-3 text-xs sm:text-sm text-slate-600">
+              <li class="flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-xmark text-rose-500 mt-1"></i>
+                <span><strong>ไฟล์ Excel กระจัดกระจาย:</strong> ข้อมูลแต่ละกลุ่มงานไม่อัปเดตตรงกัน ต่างคนต่างเก็บ</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-xmark text-rose-500 mt-1"></i>
+                <span><strong>ไม่ทราบยอดคงเหลือปัจจุบัน:</strong> ต้องโทรถามการเงิน หรือรอกระทบยอดสิ้นเดือน</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-xmark text-rose-500 mt-1"></i>
+                <span><strong>ติดตามเงินยืม/งบพื้นที่ล่าช้า:</strong> เสี่ยงต่อสัญญายืมเงินค้างท่อเกินกำหนด 30 วัน</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-xmark text-rose-500 mt-1"></i>
+                <span><strong>ทำใบปะหน้าเบิกเงินซ้ำซ้อน:</strong> ต้องกรอกฟอร์ม Word ใหม่ทุกครั้ง คำนวณยอดเงินด้วยมือ</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- After: ความง่ายด้วย BMD LOEI -->
+          <div class="bg-white rounded-2xl p-6 border border-emerald-300 shadow-sm relative overflow-hidden">
+            <div class="absolute top-0 left-0 right-0 h-1.5 bg-emerald-500"></div>
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg font-bold">
+                <i class="fa-solid fa-circle-check"></i>
+              </div>
+              <div>
+                <h3 class="font-heading font-bold text-base text-emerald-800">ความง่ายและประสิทธิภาพด้วย BMD LOEI</h3>
+                <p class="text-xs text-slate-500">ศูนย์กลางข้อมูลเดียว (Single Source of Truth)</p>
+              </div>
+            </div>
+            <ul class="space-y-3 text-xs sm:text-sm text-slate-700">
+              <li class="flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-check text-emerald-600 mt-1"></i>
+                <span><strong>ฐานข้อมูลกลางแบบ Real-time:</strong> ทุกกลุ่มงานและผู้บริหารเห็นข้อมูลตรงกันตลอด 24 ชม.</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-check text-emerald-600 mt-1"></i>
+                <span><strong>สรุป 4 ยอดบัญชีอัตโนมัติ:</strong> จัดสรร | เบิกจ่ายแล้ว | สัญญายืมเงิน | คงเหลือสุทธิ ทันที</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-check text-emerald-600 mt-1"></i>
+                <span><strong>กำกับงบลง 14 อำเภอแม่นยำ:</strong> รู้ผลเบิกจ่ายรายอำเภอ ป้องกันงบค้างท่อได้อย่างมีประสิทธิภาพ</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-check text-emerald-600 mt-1"></i>
+                <span><strong>พิมพ์ใบปะหน้า A4 ในคลิกเดียว:</strong> ตราครุฑ 1.5 ซม. นับงวดและคำนวณเงินคงเหลือให้อัตโนมัติ</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Bottom Takeaway -->
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center gap-3 text-xs text-emerald-900 font-medium">
+          <i class="fa-solid fa-bullseye text-emerald-600 text-base"></i>
+          <span><strong>เป้าหมายสูงสุด:</strong> ยกระดับมาตรฐานการบริหารโครงการและการเบิกจ่ายงบประมาณของ สสจ.เลย ให้บรรลุเป้าหมายตามเกณฑ์ตัวชี้วัดกระทรวงสาธารณสุข</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SLIDE 3: ภาพรวมงบประมาณ (สป.สธ. & เงินนอก สป.)
+         ========================================== -->
+    <section class="slide-card" data-slide="3">
+      <div class="h-full flex flex-col justify-between p-8 sm:p-10 bg-slate-50">
+        <!-- Slide Header -->
+        <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+          <div>
+            <span class="text-xs font-heading font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+              02 • โครงสร้างงบประมาณ & แผนงาน
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-heading font-bold text-slate-800 mt-1.5">
+              ภาพรวมงบประมาณ: <span class="text-purple-700">งบ สป.สธ.</span> และ <span class="text-emerald-700">งบประมาณนอก สป.สธ. (เงินบำรุงฯ)</span>
+            </h2>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-wallet"></i>
+          </div>
+        </div>
+
+        <!-- 3 Architecture Boxes -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 my-auto">
+          <!-- Box 1: งบ สป.สธ. -->
+          <div class="bg-white rounded-2xl p-5 border border-purple-200 shadow-sm flex flex-col">
+            <div class="flex items-center gap-2.5 text-purple-700 font-heading font-bold text-sm mb-3">
+              <span class="w-8 h-8 rounded-lg bg-purple-50 flex items-center justify-center"><i class="fa-solid fa-building-columns"></i></span>
+              งบประมาณ สป.สธ.
+            </div>
+            <p class="text-xs text-slate-500 mb-3">งบประมาณแผ่นดินที่ได้รับการจัดสรรจากสำนักงานปลัดกระทรวงฯ</p>
+            <div class="space-y-1.5 text-xs text-slate-700 font-medium mt-auto">
+              <div class="p-2 bg-purple-50/60 rounded-lg flex items-center justify-between">
+                <span>• งบดำเนินงาน</span>
+                <span class="text-[10px] bg-purple-200 text-purple-800 px-2 py-0.5 rounded">ค่าใช้สอย/ตอบแทน</span>
+              </div>
+              <div class="p-2 bg-purple-50/60 rounded-lg flex items-center justify-between">
+                <span>• งบลงทุน</span>
+                <span class="text-[10px] bg-purple-200 text-purple-800 px-2 py-0.5 rounded">ครุภัณฑ์/สิ่งก่อสร้าง</span>
+              </div>
+              <div class="p-2 bg-purple-50/60 rounded-lg flex items-center justify-between">
+                <span>• งบบุคลากร / งบอุดหนุน</span>
+                <span class="text-[10px] bg-purple-200 text-purple-800 px-2 py-0.5 rounded">งบกลาง</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Box 2: งบ นอก สป.สธ. -->
+          <div class="bg-white rounded-2xl p-5 border border-emerald-200 shadow-sm flex flex-col">
+            <div class="flex items-center gap-2.5 text-emerald-700 font-heading font-bold text-sm mb-3">
+              <span class="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center"><i class="fa-solid fa-coins"></i></span>
+              งบประมาณนอก สป.สธ.
+            </div>
+            <p class="text-xs text-slate-500 mb-3">เงินบำรุง สสจ.เลย และเงินสนับสนุนจากแหล่งทุนภายนอก</p>
+            <div class="space-y-1.5 text-xs text-slate-700 font-medium mt-auto">
+              <div class="p-2 bg-emerald-50/60 rounded-lg flex items-center justify-between">
+                <span>• เงินบำรุง สสจ.เลย</span>
+                <span class="text-[10px] bg-emerald-200 text-emerald-800 px-2 py-0.5 rounded">เงินบำรุง สสจ.</span>
+              </div>
+              <div class="p-2 bg-emerald-50/60 rounded-lg flex items-center justify-between">
+                <span>• กองทุน สปสช. / สสส.</span>
+                <span class="text-[10px] bg-emerald-200 text-emerald-800 px-2 py-0.5 rounded">กองทุนเฉพาะ</span>
+              </div>
+              <div class="p-2 bg-emerald-50/60 rounded-lg flex items-center justify-between">
+                <span>• โครงการไม่ใช้งบประมาณ</span>
+                <span class="text-[10px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded">ภารกิจ Routine</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Box 3: โครงสร้าง 3 ระดับ & Multi-Select -->
+          <div class="bg-white rounded-2xl p-5 border border-blue-200 shadow-sm flex flex-col">
+            <div class="flex items-center gap-2.5 text-blue-700 font-heading font-bold text-sm mb-3">
+              <span class="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-sitemap"></i></span>
+              โครงสร้างแผนงาน & หมวดค่าใช้จ่าย
+            </div>
+            <p class="text-xs text-slate-500 mb-3">การจัดกลุ่ม 3 ระดับที่กระชับและตรวจสอบง่าย</p>
+            <div class="space-y-2 text-xs text-slate-700 mt-auto">
+              <div class="p-2 bg-slate-100 rounded-lg font-mono text-[11px]">
+                <span class="text-blue-600 font-bold">[1] โครงการ</span> ➔ <span class="text-amber-600 font-bold">[2] กิจกรรมหลัก</span> ➔ <span class="text-emerald-600 font-bold">[3] กิจกรรมย่อย</span>
+              </div>
+              <div class="p-2.5 bg-blue-50/70 border border-blue-200 rounded-lg text-blue-900 text-[11px]">
+                <i class="fa-solid fa-tags text-blue-600 mr-1"></i>
+                <strong>ฟีเจอร์ใหม่: Multi-Select หมวดค่าใช้จ่าย</strong> เลือกได้มากกว่า 1 หมวดในกิจกรรมเดียว (เช่น <em>ค่าตอบแทน + อาหารว่างฯ</em>)
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Banner -->
+        <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between text-xs text-slate-600">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>รองรับการกรองข้อมูลแบบ <strong>Cascading Filter</strong> เลือกประเภทงบ ➔ แหล่งงบจะปรับเปลี่ยนให้สอดคล้องกันอัตโนมัติ</span>
+          </div>
+          <span class="font-heading font-semibold text-slate-400">ระบบ BMD LOEI 2570</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SLIDE 4: ระบบค้นหาโครงการและกิจกรรม
+         ========================================== -->
+    <section class="slide-card" data-slide="4">
+      <div class="h-full flex flex-col justify-between p-8 sm:p-10 bg-slate-50">
+        <!-- Slide Header -->
+        <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+          <div>
+            <span class="text-xs font-heading font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+              03 • เครื่องมือสำหรับผู้ใช้ทั่วไป
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-heading font-bold text-slate-800 mt-1.5">
+              ระบบค้นหาโครงการและกิจกรรม: <span class="text-emerald-700">เข้าถึงข้อมูลง่ายใน 3 วินาที</span>
+            </h2>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </div>
+        </div>
+
+        <!-- 3 Feature Columns -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-auto">
+          <!-- Col 1: Smart Filter -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg font-bold">
+              <i class="fa-solid fa-filter"></i>
+            </div>
+            <h3 class="font-heading font-bold text-base text-slate-800">1. แผงตัวกรองอัจฉริยะ (Smart Filter)</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              ผู้ใช้สามารถจำกัดวงข้อมูลได้อย่างแม่นยำตามสิทธิ์หรือกลุ่มงานของตนเอง
+            </p>
+            <div class="bg-slate-50 p-3 rounded-xl space-y-1.5 text-xs text-slate-600">
+              <div>✓ ปีงบประมาณ (2570 / 2569)</div>
+              <div>✓ กลุ่มงาน (เลือกกลุ่มงานของตนเอง)</div>
+              <div>✓ แหล่งงบประมาณ / ประเภทงบ</div>
+              <div>✓ สถานะโครงการ (อนุมัติ, เสร็จสิ้น ฯลฯ)</div>
+            </div>
+          </div>
+
+          <!-- Col 2: Live Search -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg font-bold">
+              <i class="fa-solid fa-bolt"></i>
+            </div>
+            <h3 class="font-heading font-bold text-base text-slate-800">2. ค้นหาคำสำคัญทันใจ (Instant Search)</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              พิมพ์คำค้นหาเพียงไม่กี่ตัวอักษร ระบบจะแสดงผลรายการที่เกี่ยวข้องทันที
+            </p>
+            <div class="bg-slate-50 p-3 rounded-xl space-y-1.5 text-xs text-slate-600">
+              <div>✓ ค้นหาด้วย <strong>รหัสโครงการ</strong> (เช่น P-2570-0001)</div>
+              <div>✓ ค้นหาด้วย <strong>ชื่อโครงการ / กิจกรรม</strong></div>
+              <div>✓ ค้นหาด้วย <strong>ชื่อผู้รับผิดชอบโครงการ</strong></div>
+              <div>✓ กรองคำค้นหาแบบ Real-time ไม่ต้องกด Refresh</div>
+            </div>
+          </div>
+
+          <!-- Col 3: Tree View Structure -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-lg font-bold">
+              <i class="fa-solid fa-layer-group"></i>
+            </div>
+            <h3 class="font-heading font-bold text-base text-slate-800">3. ผังโครงสร้างโครงการ (Tree View)</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              แสดงความสัมพันธ์ของแผนงานเป็นชั้นๆ พร้อมสรุปยอดเงินครบทั้ง 4 มิติ
+            </p>
+            <div class="bg-slate-50 p-3 rounded-xl space-y-1.5 text-xs">
+              <div class="flex justify-between text-emerald-700 font-semibold">
+                <span>งบจัดสรร:</span> <span>แสดงยอดเงินจริง</span>
+              </div>
+              <div class="flex justify-between text-red-600 font-semibold">
+                <span>เบิกจ่ายแล้ว:</span> <span>ยอดหักตามธุรกรรม</span>
+              </div>
+              <div class="flex justify-between text-amber-600 font-semibold">
+                <span>สัญญายืมเงิน:</span> <span>ยอดเงินยืมคงค้าง</span>
+              </div>
+              <div class="flex justify-between text-blue-700 font-bold border-t border-slate-200 pt-1">
+                <span>งบคงเหลือ:</span> <span>ยอดเงินที่ใช้ได้จริง</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Hint -->
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center gap-2 text-xs text-blue-900">
+          <i class="fa-solid fa-circle-info text-blue-600"></i>
+          <span>เจ้าหน้าที่ทุกคนใน สสจ.เลย สามารถเข้ามาค้นหาและตรวจสอบความถูกต้องของโครงการตนเองได้ตลอดเวลา</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SLIDE 5: แดชบอร์ดผู้บริหาร (EXECUTIVE SUMMARY)
+         ========================================== -->
+    <section class="slide-card" data-slide="5">
+      <div class="h-full flex flex-col justify-between p-8 sm:p-10 bg-slate-50">
+        <!-- Slide Header -->
+        <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+          <div>
+            <span class="text-xs font-heading font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+              04 • เครื่องมือสำหรับผู้บริหาร
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-heading font-bold text-slate-800 mt-1.5">
+              ระบบรายงานสรุปภาพรวมผู้บริหาร: <span class="text-emerald-700">Executive Summary</span>
+            </h2>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-chart-pie"></i>
+          </div>
+        </div>
+
+        <!-- 4 KPI Cards Mockup & Chart Highlights -->
+        <div class="my-auto space-y-5">
+          <!-- KPI Cards Preview -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-xs">
+              <div class="text-[11px] font-heading font-semibold text-emerald-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-dollar-to-slot text-emerald-600"></i> งบจัดสรรรวม
+              </div>
+              <div class="text-xl sm:text-2xl font-mono font-bold text-emerald-700 mt-1">586,000.00</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">บาท (ยอดจัดสรรจริง)</div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-red-200 shadow-xs">
+              <div class="text-[11px] font-heading font-semibold text-red-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-money-bill-transfer text-red-600"></i> เบิกจ่ายสะสม
+              </div>
+              <div class="text-xl sm:text-2xl font-mono font-bold text-red-600 mt-1">15,450.00</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">บาท (จ่ายจริงแล้ว)</div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-xs">
+              <div class="text-[11px] font-heading font-semibold text-amber-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-holding-dollar text-amber-600"></i> สัญญายืมเงิน
+              </div>
+              <div class="text-xl sm:text-2xl font-mono font-bold text-amber-600 mt-1">0.00</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">บาท (รอการล้างหนี้)</div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-blue-200 shadow-xs">
+              <div class="text-[11px] font-heading font-semibold text-blue-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-vault text-blue-600"></i> งบคงเหลือสุทธิ
+              </div>
+              <div class="text-xl sm:text-2xl font-mono font-bold text-blue-700 mt-1">570,550.00</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">บาท (พร้อมดำเนินการ)</div>
+            </div>
+          </div>
+
+          <!-- 3 Analytical Capabilities -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 text-xs">
+              <div class="font-heading font-bold text-slate-800 text-sm mb-1 flex items-center gap-2">
+                <i class="fa-solid fa-chart-column text-emerald-600"></i>
+                อัตราเร่งรัดการเบิกจ่าย (% Disbursement)
+              </div>
+              <p class="text-slate-500">
+                ประมวลผลเทียบเป้าหมายตามมาตรการเร่งรัดเบิกจ่ายของกรมบัญชีกลางและกระทรวงสาธารณสุขในแต่ละไตรมาส
+              </p>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200 text-xs">
+              <div class="font-heading font-bold text-slate-800 text-sm mb-1 flex items-center gap-2">
+                <i class="fa-solid fa-ranking-star text-amber-600"></i>
+                จัดอันดับผลงานรายกลุ่มงาน (Ranking)
+              </div>
+              <p class="text-slate-500">
+                เปรียบเทียบผลการดำเนินงานและการเบิกจ่ายของทั้ง 12+ กลุ่มงานใน สสจ.เลย เพื่อนำเสนอในที่ประชุม กวป.
+              </p>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200 text-xs">
+              <div class="font-heading font-bold text-slate-800 text-sm mb-1 flex items-center gap-2">
+                <i class="fa-solid fa-chart-pie text-purple-600"></i>
+                สัดส่วนตามประเภทค่าใช้จ่าย
+              </div>
+              <p class="text-slate-500">
+                วิเคราะห์โครงสร้างค่าใช้จ่าย (ค่าตอบแทน, ค่าใช้สอย, อบรม/สัมมนา, จัดสรรพื้นที่) เพื่อบริหารต้นทุนอย่างคุ้มค่า
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Banner -->
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center gap-2 text-xs text-amber-900">
+          <i class="fa-solid fa-crown text-amber-600"></i>
+          <span><strong>คุณค่าสำหรับผู้บริหาร:</strong> มองเห็นภาพรวมการเงินระดับจังหวัดได้ในหน้าจอเดียว ตัดสินใจเชิงนโยบายและเร่งรัดงานได้ตรงจุด</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SLIDE 6: กำกับติดตามงบจัดสรรให้พื้นที่ (DISTRICT TRACKING)
+         ========================================== -->
+    <section class="slide-card" data-slide="6">
+      <div class="h-full flex flex-col justify-between p-8 sm:p-10 bg-slate-50">
+        <!-- Slide Header -->
+        <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+          <div>
+            <span class="text-xs font-heading font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+              05 • การบริหารจัดการระดับพื้นที่
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-heading font-bold text-slate-800 mt-1.5">
+              การกำกับติดตามงบประมาณลงพื้นที่: <span class="text-emerald-700">14 อำเภอในจังหวัดเลย</span>
+            </h2>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-map-location-dot"></i>
+          </div>
+        </div>
+
+        <!-- 3 Pillars of District Tracking -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-auto">
+          <!-- Col 1: District Allocation Breakdown -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg font-bold">
+              <i class="fa-solid fa-network-wired"></i>
+            </div>
+            <h3 class="font-heading font-bold text-base text-slate-800">1. การจัดสรรงบ 14 อำเภอ</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              บันทึกสัดส่วนจำนวนเงินงบประมาณที่กลุ่มงานจัดสรรลงพื้นที่ได้อย่างละเอียด
+            </p>
+            <div class="bg-slate-50 p-2.5 rounded-xl text-xs space-y-1 text-slate-600">
+              <div class="font-medium text-emerald-800">• ปุ่มเลือก 14 อำเภอแบบคลิกเดียว</div>
+              <div class="text-[11px] text-slate-500">(เมืองเลย, เชียงคาน, ด่านซ้าย, วังสะพุง, ฯลฯ)</div>
+              <div class="font-medium text-emerald-800">• ระบบคำนวณและเกลี่ยยอดเงินอัตโนมัติ</div>
+            </div>
+          </div>
+
+          <!-- Col 2: Real-time Spend Comparison -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg font-bold">
+              <i class="fa-solid fa-scale-balanced"></i>
+            </div>
+            <h3 class="font-heading font-bold text-base text-slate-800">2. เปรียบเทียบ จัดสรร vs เบิกจ่าย</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              แสดงผลรายงานเปรียบเทียบยอดเงินจัดสรรกับยอดที่มีการเบิกจ่ายจริงในระดับพื้นที่
+            </p>
+            <div class="bg-slate-50 p-2.5 rounded-xl text-xs space-y-1 text-slate-600">
+              <div>• ตรวจสอบได้ว่าแต่ละอำเภอเบิกไปแล้วเท่าใด</div>
+              <div>• แสดงยอดคงเหลือของแต่ละอำเภอชัดเจน</div>
+              <div>• มี Progress Bar วัด % ความคืบหน้า</div>
+            </div>
+          </div>
+
+          <!-- Col 3: Bottleneck Detection -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg font-bold">
+              <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <h3 class="font-heading font-bold text-base text-slate-800">3. ป้องกันงบประมาณค้างท่อ</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              แจ้งเตือนและระบุอำเภอที่ยังไม่มีการเบิกจ่ายหรือจัดกิจกรรม
+            </p>
+            <div class="bg-slate-50 p-2.5 rounded-xl text-xs space-y-1 text-slate-600">
+              <div>• เจ้าของโครงการสามารถโทรติดตามพื้นที่ได้ทันท่วงที</div>
+              <div>• ป้องกันการส่งคืนงบประมาณเมื่อสิ้นปี</div>
+              <div>• สนับสนุนให้ประชาชนในพื้นที่ได้รับประโยชน์สูงสุด</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 14 District Names Pill Bar -->
+        <div class="bg-white border border-slate-200 rounded-xl p-3 text-xs">
+          <div class="font-heading font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+            <i class="fa-solid fa-location-dot text-emerald-600"></i>
+            ครอบคลุมหน่วยบริการ 14 อำเภอในสังกัด สสจ.เลย:
+          </div>
+          <div class="flex flex-wrap gap-1 text-[11px] text-slate-600">
+            <span class="px-2 py-0.5 bg-slate-100 rounded">เมืองเลย</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">นาด้วง</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">เชียงคาน</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">ปากชม</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">ด่านซ้าย</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">ภูเรือ</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">ท่าลี่</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">วังสะพุง</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">ภูกระดึง</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">ภูหลวง</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">ผาขาว</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">เอราวัณ</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">หนองหิน</span>
+            <span class="px-2 py-0.5 bg-slate-100 rounded">นาแห้ว</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SLIDE 7: พิมพ์ใบปะหน้าเบิกเงิน A4 ตราครุฑ
+         ========================================== -->
+    <section class="slide-card" data-slide="7">
+      <div class="h-full flex flex-col justify-between p-8 sm:p-10 bg-slate-50">
+        <!-- Slide Header -->
+        <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+          <div>
+            <span class="text-xs font-heading font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+              06 • ระบบพิมพ์เอกสารทางราชการ
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-heading font-bold text-slate-800 mt-1.5">
+              พิมพ์ใบปะหน้าเบิกเงิน & สัญญายืมเงิน: <span class="text-teal-700">A4 ตราครุฑ 1.5 ซม. 1-Click</span>
+            </h2>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-file-invoice"></i>
+          </div>
+        </div>
+
+        <!-- 2 Columns: Preview Mockup vs Feature Details -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 my-auto items-center">
+          <!-- Left: Document Preview Mockup -->
+          <div class="md:col-span-5 bg-white p-5 rounded-2xl border border-teal-200 shadow-md relative">
+            <div class="text-center pb-3 border-b border-slate-200">
+              <!-- Garuda Emblem Placeholder -->
+              <div class="w-12 h-12 mx-auto mb-1 flex items-center justify-center">
+                <i class="fa-solid fa-feather-pointed text-3xl text-emerald-800"></i>
+              </div>
+              <div class="font-heading font-bold text-xs text-slate-900">บันทึกข้อความขออนุมัติเบิกจ่ายเงิน</div>
+              <div class="text-[10px] text-slate-500">สำนักงานสาธารณสุขจังหวัดเลย</div>
+            </div>
+            <div class="py-3 space-y-1.5 text-[11px] font-mono text-slate-700">
+              <div class="flex justify-between"><span>งบประมาณตามแผน:</span> <span class="font-bold">102,900.00 บาท</span></div>
+              <div class="flex justify-between text-slate-500"><span>หัก เบิกจ่ายสะสม:</span> <span>- 0.00 บาท</span></div>
+              <div class="flex justify-between text-blue-700 font-bold bg-blue-50 p-1 rounded"><span>ขอเบิกครั้งนี้ (งวดที่ 1):</span> <span>82,500.00 บาท</span></div>
+              <div class="flex justify-between text-emerald-700 font-bold border-t border-slate-200 pt-1"><span>คงเหลือยกไป:</span> <span>20,400.00 บาท</span></div>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
+              <span>นับงวดอัตโนมัติ</span>
+              <span class="text-emerald-700 font-bold font-heading">✓ พร้อมพิมพ์ทันที</span>
+            </div>
+          </div>
+
+          <!-- Right: 4 Core Advantages -->
+          <div class="md:col-span-7 space-y-3.5">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-start gap-3">
+              <div class="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-stamp"></i>
+              </div>
+              <div>
+                <h4 class="font-heading font-bold text-xs sm:text-sm text-slate-800">ตราครุฑและแบบฟอร์มมาตรฐานราชการ</h4>
+                <p class="text-xs text-slate-500">ขนาดตราครุฑ 1.5 ซม. จัดกั้นหน้ากระดาษ A4 สวยงาม ถูกต้องตามระเบียบงานสารบรรณ</p>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-start gap-3">
+              <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-calculator"></i>
+              </div>
+              <div>
+                <h4 class="font-heading font-bold text-xs sm:text-sm text-slate-800">คำนวณและกระทบยอดเงินคงเหลืออัตโนมัติ</h4>
+                <p class="text-xs text-slate-500">ระบบดึงยอดเบิกจ่ายสะสมมาคำนวณหักลบกับยอดเบิกครั้งนี้ ไม่ต้องคำนวณด้วยมือ ป้องกันข้อผิดพลาด</p>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-start gap-3">
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-list-ol"></i>
+              </div>
+              <div>
+                <h4 class="font-heading font-bold text-xs sm:text-sm text-slate-800">ระบบนับงวดเบิกจ่ายอัตโนมัติ (Sequence Numbering)</h4>
+                <p class="text-xs text-slate-500">ระบุครั้งที่เบิกจ่ายตามประวัติธุรกรรมจริง (ครั้งที่ 1, ครั้งที่ 2...) โดยอัตโนมัติ</p>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-start gap-3">
+              <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-hand-holding-dollar"></i>
+              </div>
+              <div>
+                <h4 class="font-heading font-bold text-xs sm:text-sm text-slate-800">รองรับทั้ง "ขอเบิกจ่าย" และ "สัญญายืมเงิน"</h4>
+                <p class="text-xs text-slate-500">เลือกประเภทเอกสารที่ต้องการพิมพ์ได้ตามกระบวนการทางการเงินของกลุ่มงาน</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Banner -->
+        <div class="bg-teal-50 border border-teal-200 rounded-xl p-3 flex items-center gap-2 text-xs text-teal-900">
+          <i class="fa-solid fa-circle-check text-teal-600"></i>
+          <span>เจ้าหน้าที่กลุ่มงานเพียงกดปุ่มพิมพ์รูปเอกสารสีเขียวอมฟ้า <i class="fa-solid fa-file-invoice text-teal-700 mx-1"></i> ระบบจะจัดหน้าพร้อมพิมพ์หรือเซฟเป็น PDF ได้ทันที</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         SLIDE 8: สรุป & เริ่มต้นใช้งาน (GETTING STARTED)
+         ========================================== -->
+    <section class="slide-card" data-slide="8">
+      <div class="h-full flex flex-col justify-between p-8 sm:p-12 bg-gradient-to-br from-emerald-950 via-slate-900 to-emerald-900 text-white relative overflow-hidden">
+        <!-- Glows -->
+        <div class="absolute -right-20 -bottom-20 w-80 h-80 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-emerald-800/60 pb-4 z-10">
+          <div>
+            <span class="text-xs font-heading font-bold uppercase tracking-wider text-emerald-400 bg-emerald-900/60 px-2.5 py-1 rounded-md border border-emerald-700">
+              บทสรุป & การเข้าใช้งาน
+            </span>
+            <h2 class="text-2xl sm:text-4xl font-heading font-bold text-white mt-1">
+              ร่วมขับเคลื่อนระบบการเงินดิจิทัล สสจ.เลย
+            </h2>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-emerald-800/80 text-emerald-300 flex items-center justify-center font-bold">
+            <i class="fa-solid fa-flag-checkered text-lg"></i>
+          </div>
+        </div>
+
+        <!-- 3 Action Pillars -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-auto z-10">
+          <!-- Pillar 1 -->
+          <div class="p-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs space-y-3">
+            <div class="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl font-bold">
+              <i class="fa-solid fa-globe"></i>
+            </div>
+            <h3 class="font-heading font-bold text-base text-white">1. ใช้งานง่ายผ่าน Web App</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              เข้าใช้งานผ่านเว็บเบราว์เซอร์ได้ทันที (Google Chrome, Edge, Safari) ไม่ต้องติดตั้งโปรแกรมลงเครื่อง
+            </p>
+            <div class="text-[11px] text-emerald-300 font-mono bg-emerald-950/60 p-2 rounded-lg border border-emerald-800/60">
+              รองรับทั้ง PC, โน้ตบุ๊ก, แท็บเล็ต (iPad)
+            </div>
+          </div>
+
+          <!-- Pillar 2 -->
+          <div class="p-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs space-y-3">
+            <div class="w-12 h-12 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center text-xl font-bold">
+              <i class="fa-solid fa-users-gear"></i>
+            </div>
+            <h3 class="font-heading font-bold text-base text-white">2. สิทธิ์ตามบทบาทผู้ใช้</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              ผู้บริหารและกลุ่มงานทั่วไปสามารถค้นหา ตรวจสอบยอดเงิน และพิมพ์ใบปะหน้าได้ทันที โดยมี Admin ดูแลระบบ
+            </p>
+            <div class="text-[11px] text-teal-300 font-mono bg-emerald-950/60 p-2 rounded-lg border border-emerald-800/60">
+              ปลอดภัย ป้องกันข้อมูลสูญหาย 100%
+            </div>
+          </div>
+
+          <!-- Pillar 3 -->
+          <div class="p-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs space-y-3">
+            <div class="w-12 h-12 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xl font-bold">
+              <i class="fa-solid fa-headset"></i>
+            </div>
+            <h3 class="font-heading font-bold text-base text-white">3. ทีมสนับสนุนพร้อมช่วยเหลือ</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              มีทีมงานยุทธศาสตร์คอยให้คำปรึกษา แนะนำการนำเข้าแผน และการใช้งานฟังก์ชันต่างๆ ตลอดเวลา
+            </p>
+            <div class="text-[11px] text-amber-300 font-mono bg-emerald-950/60 p-2 rounded-lg border border-emerald-800/60">
+              กลุ่มงานพัฒนายุทธศาสตร์สาธารณสุข
+            </div>
+          </div>
+        </div>
+
+        <!-- Final Call to Action -->
+        <div class="border-t border-emerald-800/60 pt-4 flex flex-wrap items-center justify-between text-xs text-slate-300 z-10">
+          <div>
+            <span class="font-heading font-bold text-white text-sm">ขอขอบคุณคณะผู้บริหารและบุคลากรทุกกลุ่มงาน</span>
+            <div class="text-[11px] text-slate-400">สำนักงานสาธารณสุขจังหวัดเลย</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button onclick="goToSlide(1)" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-heading text-xs font-semibold transition border border-white/15 cursor-pointer">
+              <i class="fa-solid fa-rotate-left mr-1.5"></i> กลับสู่หน้าแรก
+            </button>
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-heading text-xs font-semibold transition shadow-lg cursor-pointer">
+              <i class="fa-solid fa-file-pdf mr-1.5"></i> พิมพ์เอกสาร / บันทึก PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==========================================
+       GRID OVERVIEW MODAL (Press 'G' or Click Icon)
+       ========================================== -->
+  <div id="grid-overview" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 p-6 sm:p-10 flex-col overflow-y-auto no-print">
+    <div class="flex items-center justify-between max-w-6xl mx-auto w-full mb-6 text-white border-b border-slate-800 pb-4">
+      <div class="flex items-center gap-3">
+        <i class="fa-solid fa-table-cells-large text-emerald-400 text-xl"></i>
+        <h3 class="font-heading font-bold text-lg">ภาพรวมสไลด์ทั้งหมด (Slide Overview)</h3>
+      </div>
+      <button onclick="toggleGridOverview()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-white transition">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-6xl mx-auto w-full pb-10">
+      <!-- 1 -->
+      <div onclick="goToSlide(1); toggleGridOverview();" class="p-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-500 hover:scale-102 transition cursor-pointer group">
+        <div class="text-xs font-bold text-emerald-400 font-mono mb-1">สไลด์ 01</div>
+        <div class="font-heading font-bold text-sm text-white group-hover:text-emerald-300">หน้าปก BMD LOEI</div>
+        <div class="text-[11px] text-slate-400 mt-1">วิสัยทัศน์ & คำขวัญระบบ</div>
+      </div>
+      <!-- 2 -->
+      <div onclick="goToSlide(2); toggleGridOverview();" class="p-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-500 hover:scale-102 transition cursor-pointer group">
+        <div class="text-xs font-bold text-emerald-400 font-mono mb-1">สไลด์ 02</div>
+        <div class="font-heading font-bold text-sm text-white group-hover:text-emerald-300">ทำไมต้อง BMD LOEI ?</div>
+        <div class="text-[11px] text-slate-400 mt-1">เปรียบเทียบ อดีต vs ปัจจุบัน</div>
+      </div>
+      <!-- 3 -->
+      <div onclick="goToSlide(3); toggleGridOverview();" class="p-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-500 hover:scale-102 transition cursor-pointer group">
+        <div class="text-xs font-bold text-emerald-400 font-mono mb-1">สไลด์ 03</div>
+        <div class="font-heading font-bold text-sm text-white group-hover:text-emerald-300">ภาพรวมงบประมาณ</div>
+        <div class="text-[11px] text-slate-400 mt-1">งบ สป. & เงินนอก สป.สธ.</div>
+      </div>
+      <!-- 4 -->
+      <div onclick="goToSlide(4); toggleGridOverview();" class="p-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-500 hover:scale-102 transition cursor-pointer group">
+        <div class="text-xs font-bold text-emerald-400 font-mono mb-1">สไลด์ 04</div>
+        <div class="font-heading font-bold text-sm text-white group-hover:text-emerald-300">ระบบค้นหาโครงการ</div>
+        <div class="text-[11px] text-slate-400 mt-1">Smart Filter & Tree View</div>
+      </div>
+      <!-- 5 -->
+      <div onclick="goToSlide(5); toggleGridOverview();" class="p-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-500 hover:scale-102 transition cursor-pointer group">
+        <div class="text-xs font-bold text-emerald-400 font-mono mb-1">สไลด์ 05</div>
+        <div class="font-heading font-bold text-sm text-white group-hover:text-emerald-300">Executive Summary</div>
+        <div class="text-[11px] text-slate-400 mt-1">แดชบอร์ดสรุปผู้บริหาร</div>
+      </div>
+      <!-- 6 -->
+      <div onclick="goToSlide(6); toggleGridOverview();" class="p-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-500 hover:scale-102 transition cursor-pointer group">
+        <div class="text-xs font-bold text-emerald-400 font-mono mb-1">สไลด์ 06</div>
+        <div class="font-heading font-bold text-sm text-white group-hover:text-emerald-300">กำกับงบ 14 อำเภอ</div>
+        <div class="text-[11px] text-slate-400 mt-1">จัดสรร vs จ่ายระดับพื้นที่</div>
+      </div>
+      <!-- 7 -->
+      <div onclick="goToSlide(7); toggleGridOverview();" class="p-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-500 hover:scale-102 transition cursor-pointer group">
+        <div class="text-xs font-bold text-emerald-400 font-mono mb-1">สไลด์ 07</div>
+        <div class="font-heading font-bold text-sm text-white group-hover:text-emerald-300">พิมพ์ใบปะหน้าเบิกเงิน</div>
+        <div class="text-[11px] text-slate-400 mt-1">A4 ตราครุฑ 1.5 ซม. 1-Click</div>
+      </div>
+      <!-- 8 -->
+      <div onclick="goToSlide(8); toggleGridOverview();" class="p-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-500 hover:scale-102 transition cursor-pointer group">
+        <div class="text-xs font-bold text-emerald-400 font-mono mb-1">สไลด์ 08</div>
+        <div class="font-heading font-bold text-sm text-white group-hover:text-emerald-300">บทสรุป & เริ่มใช้งาน</div>
+        <div class="text-[11px] text-slate-400 mt-1">ช่องทาง Web App & ทีมซัพพอร์ต</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT CONTROLLER -->
+  <script>
+    let currentSlide = 1;
+    const totalSlides = 8;
+
+    function updateSlide() {
+      const slides = document.querySelectorAll('.slide-card');
+      slides.forEach((slide) => {
+        const slideNum = parseInt(slide.getAttribute('data-slide'), 10);
+        if (slideNum === currentSlide) {
+          slide.classList.add('active');
+        } else {
+          slide.classList.remove('active');
+        }
+      });
+
+      // Update Slide Counter
+      const currentNumEl = document.getElementById('current-slide-num');
+      if (currentNumEl) currentNumEl.innerText = currentSlide;
+
+      // Update Progress Bar
+      const progressEl = document.getElementById('progress-bar');
+      if (progressEl) {
+        const pct = (currentSlide / totalSlides) * 100;
+        progressEl.style.width = pct + '%';
+      }
+    }
+
+    function nextSlide() {
+      if (currentSlide < totalSlides) {
+        currentSlide++;
+        updateSlide();
+      }
+    }
+
+    function prevSlide() {
+      if (currentSlide > 1) {
+        currentSlide--;
+        updateSlide();
+      }
+    }
+
+    function goToSlide(num) {
+      if (num >= 1 && num <= totalSlides) {
+        currentSlide = num;
+        updateSlide();
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          console.warn('Fullscreen error:', err);
+        });
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        }
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      const fsIcon = document.getElementById('fs-icon');
+      if (fsIcon) {
+        if (document.fullscreenElement) {
+          fsIcon.classList.remove('fa-expand');
+          fsIcon.classList.add('fa-compress');
+        } else {
+          fsIcon.classList.remove('fa-compress');
+          fsIcon.classList.add('fa-expand');
+        }
+      }
+    });
+
+    function toggleGridOverview() {
+      const grid = document.getElementById('grid-overview');
+      if (grid) {
+        grid.classList.toggle('active');
+      }
+    }
+
+    // Keyboard Shortcuts
+    document.addEventListener('keydown', (e) => {
+      // Toggle Grid
+      if (e.key === 'g' || e.key === 'G') {
+        toggleGridOverview();
+        return;
+      }
+
+      // If grid is open and Escape is pressed, close grid
+      const grid = document.getElementById('grid-overview');
+      if (grid && grid.classList.contains('active')) {
+        if (e.key === 'Escape') {
+          toggleGridOverview();
+          return;
+        }
+      }
+
+      // Fullscreen toggle
+      if (e.key === 'f' || e.key === 'F') {
+        toggleFullscreen();
+        return;
+      }
+
+      // Navigation
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault();
+        nextSlide();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        prevSlide();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        goToSlide(1);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        goToSlide(totalSlides);
+      }
+    });
+
+    // Initialize on load
+    updateSlide();
+  </script>
+</body>
+</html>
